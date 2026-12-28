@@ -191,8 +191,7 @@ class EmnolyxImeService : InputMethodService() {
         val ic: InputConnection = currentInputConnection ?: return
         when (key) {
             "⌫" -> ic.deleteSurroundingText(1, 0)
-            "↵" -> ic.commitText("
-", 1)
+            "↵" -> ic.commitText("\n", 1)
             "⇧" -> { shift = !shift; refresh() }
             "?123", "ABC" -> { symbols = !symbols; refresh() }
             "English" -> { /* Language switching is not enabled until additional layouts are installed. */ }
