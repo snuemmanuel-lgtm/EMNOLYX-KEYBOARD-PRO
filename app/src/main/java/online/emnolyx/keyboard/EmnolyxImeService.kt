@@ -61,7 +61,7 @@ class EmnolyxImeService : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        val caps = currentInputConnection?.getCursorCapsMode(TextUtils.CAPITALIZE_SENTENCES) ?: 0
+        val caps = currentInputConnection?.getCursorCapsMode(TextUtils.CAP_MODE_SENTENCES) ?: 0
         shift = prefs.getBoolean("auto_caps", true) && caps != 0
     }
 
