@@ -1,21 +1,24 @@
 package online.emnolyx.keyboard
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
-import android.os.Build
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class EmnolyxImeService : InputMethodService() {
@@ -27,18 +30,43 @@ class EmnolyxImeService : InputMethodService() {
 
     private data class Palette(val background: Int, val foreground: Int, val key: Int, val accent: Int)
     private val themes = mapOf(
+        "gold" to Palette(Color.rgb(24, 19, 12), Color.rgb(255, 222, 145), Color.rgb(55, 39, 17), Color.rgb(211, 157, 50)),
         "purple" to Palette(Color.rgb(19, 9, 37), Color.WHITE, Color.rgb(47, 24, 77), Color.rgb(192, 112, 255)),
         "blue" to Palette(Color.rgb(5, 17, 36), Color.WHITE, Color.rgb(15, 48, 82), Color.rgb(64, 190, 255)),
         "love" to Palette(Color.rgb(40, 10, 28), Color.WHITE, Color.rgb(93, 24, 52), Color.rgb(255, 117, 174)),
-        "light" to Palette(Color.rgb(235, 239, 247), Color.rgb(26, 31, 45), Color.WHITE, Color.rgb(177, 186, 205)),
+        "light" to Palette(Color.rgb(235, 239, 247), Color.rgb(26, 31, 45), Color.WHITE, Color.rgb(110, 125, 160)),
         "black" to Palette(Color.rgb(8, 9, 13), Color.WHITE, Color.rgb(35, 37, 45), Color.rgb(112, 119, 139))
     )
 
-    override fun onCreateInputView(): View = buildKeyboard()
+    private val fontStyles = listOf(
+        "normal" to "Normal", "bold" to "Bold", "italic" to "Italic", "bold_italic" to "Bold Italic",
+        "script" to "Script", "bold_script" to "Bold Script", "fraktur" to "Fraktur", "bold_fraktur" to "Bold Fraktur",
+        "double" to "Double-struck", "sans" to "Sans-serif", "sans_bold" to "Sans Bold", "sans_italic" to "Sans Italic",
+        "sans_bold_italic" to "Sans Bold Italic", "mono" to "Monospace", "circled" to "Circled",
+        "negative" to "Negative Circled", "parenthesized" to "Parenthesized", "squared" to "Squared",
+        "fullwidth" to "Fullwidth", "smallcaps" to "Small Caps", "superscript" to "Superscript",
+        "subscript" to "Subscript", "underline" to "Underline", "double_underline" to "Double Underline",
+        "strike" to "Strikethrough"
+    )
+
+    override fun onCreateInputView(): View {
+        fontStyle = prefs.getString("font_style", "normal") ?: "normal"
+        return buildKeyboard()
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        shift = true
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        val caps = currentInputConnection?.getCursorCapsMode(TextUtils.CAPITALIZE_SENTENCES) ?: 0
+        shift = prefs.getBoolean("auto_caps", true) && caps != 0
+    }
 
     private fun buildKeyboard(): View {
-        val theme = prefs.getString("theme", "gold") ?: "gold"
-        val p = themes[theme] ?: Palette(Color.rgb(24, 19, 12), Color.rgb(255, 222, 145), Color.rgb(55, 39, 17), Color.rgb(211, 157, 50))
+        val p = themes[prefs.getString("theme", "gold")] ?: themes.getValue("gold")
         val compact = prefs.getString("mode", "high") == "low"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -48,20 +76,14 @@ class EmnolyxImeService : InputMethodService() {
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         listOf("Aa", "☺", "▣", "⚙").forEachIndexed { index, label ->
             val item = TextView(this).apply {
-                text = label; textSize = 19f; gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(p.foreground)
-                background = rounded(p.key, p.accent, 13)
+                text = label; textSize = 19f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(p.foreground); background = rounded(p.key, p.accent, 13)
                 setOnClickListener {
                     when (index) {
                         0 -> { panel = if (panel == "fonts") "keys" else "fonts"; refresh() }
                         1 -> { panel = if (panel == "emoji") "keys" else "emoji"; refresh() }
                         2 -> pasteClipboard()
-                        3 -> {
-                            val i = Intent(this@EmnolyxImeService, MainActivity::class.java)
-                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            startActivity(i)
-                        }
+                        3 -> startActivity(Intent(this@EmnolyxImeService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }
                 }
             }
@@ -81,39 +103,36 @@ class EmnolyxImeService : InputMethodService() {
             listOf("1","2","3","4","5","6","7","8","9","0"),
             listOf("@","#","$","%","&","-","+","(",")","/"),
             listOf("=","*","\"","'",":",";","!","?","⌫"),
-            listOf("ABC",",","English",".","↵")
+            listOf("ABC",",","space",".","↵")
         ) else listOf(
             "qwertyuiop".map { it.toString() },
             "asdfghjkl".map { it.toString() },
             listOf("⇧") + "zxcvbnm".map { it.toString() } + "⌫",
-            listOf("?123",",","English",".","↵")
+            listOf("?123",",","space",".","↵")
         )
         rows.forEach { row ->
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
             row.forEach { key ->
-                val special = key in listOf("?123","ABC","⇧","⌫","↵","English")
+                val special = key in listOf("?123","ABC","⇧","⌫","↵", "space")
+                val label = if (key == "space") "English" else key
                 val button = Button(this).apply {
                     text = when {
                         key.length == 1 && key[0].isLetter() && shift -> key.uppercase()
-                        else -> key
+                        else -> label
                     }
-                    textSize = if (compact) 14f else 16f
-                    isAllCaps = false
-                    typeface = Typeface.DEFAULT_BOLD
+                    textSize = when (key) { "space" -> 11f; else -> if (compact) 14f else 16f }
+                    isAllCaps = false; typeface = Typeface.DEFAULT_BOLD
                     setTextColor(p.foreground)
                     background = rounded(if (special) darken(p.key) else p.key, p.accent, if (compact) 9 else 12)
-                    setPadding(0, 0, 0, 0)
-                    stateListAnimator = null
+                    setPadding(0, 0, 0, 0); stateListAnimator = null
                     setOnClickListener { handleKey(key) }
                 }
                 val weight = when (key) {
-                    "English" -> 2.0f
+                    "space" -> 3.5f
                     "?123", "ABC", "⇧", "⌫", "↵" -> 1.35f
                     else -> 1f
                 }
-                line.addView(button, LinearLayout.LayoutParams(0, dp(if (compact) 42 else 49), weight).apply {
-                    setMargins(dp(2), dp(3), dp(2), dp(3))
-                })
+                line.addView(button, LinearLayout.LayoutParams(0, dp(if (compact) 42 else 49), weight).apply { setMargins(dp(2), dp(3), dp(2), dp(3)) })
             }
             root.addView(line)
         }
@@ -121,82 +140,100 @@ class EmnolyxImeService : InputMethodService() {
 
     private fun buildFontPanel(root: LinearLayout, p: Palette) {
         val heading = TextView(this).apply {
-            text = "CHOOSE TEXT STYLE  •  applies to new typing"
-            textSize = 11f; setTextColor(p.foreground); gravity = Gravity.CENTER
-            setPadding(0, dp(7), 0, dp(9))
+            text = "25 TEXT STYLES  •  applies to new typing"; textSize = 11f
+            setTextColor(p.foreground); gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(6))
         }
         root.addView(heading)
-        val styles = listOf(
-            "normal" to "Normal  •  Hello",
-            "bold" to "Bold  •  𝐇𝐞𝐥𝐥𝐨",
-            "italic" to "Italic  •  𝐻𝑒𝑙𝑙𝑜",
-            "script" to "Script  •  ℋℯ𝓁𝓁ℴ",
-            "double" to "Double  •  ℍ𝕖𝕝𝕝𝕠",
-            "mono" to "Mono  •  𝙷𝚎𝚕𝚕𝚘"
-        )
-        styles.chunked(2).forEach { pair ->
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fontStyles.chunked(2).forEach { pair ->
             val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            pair.forEach { (id, label) ->
-                val b = makeButton(label, p) {
+            pair.forEach { (id, name) ->
+                val selected = fontStyle == id
+                val sample = styleText("Hello", id)
+                val b = makeButton((if (selected) "✓ " else "") + name + "\n" + sample, p) {
                     fontStyle = id
                     prefs.edit().putString("font_style", id).apply()
-                    panel = "keys"
-                    refresh()
+                    panel = "keys"; refresh()
                 }
-                line.addView(b, LinearLayout.LayoutParams(0, dp(43), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
+                b.textSize = 12f
+                line.addView(b, LinearLayout.LayoutParams(0, dp(48), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
             }
-            root.addView(line)
+            if (pair.size == 1) line.addView(View(this), LinearLayout.LayoutParams(0, dp(48), 1f))
+            content.addView(line)
         }
-        root.addView(makeButton("Back to keyboard", p) { panel = "keys"; refresh() }, LinearLayout.LayoutParams(-1, dp(40)))
+        content.addView(makeButton("Use Normal Text", p) { fontStyle = "normal"; prefs.edit().putString("font_style", "normal").apply(); panel = "keys"; refresh() })
+        content.addView(makeButton("Back to keyboard", p) { panel = "keys"; refresh() })
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(220)))
         val note = TextView(this).apply {
-            text = "Some languages and special characters may remain in normal text because Unicode has no matching styled letters."
-            textSize = 10f; setTextColor(p.foreground); gravity = Gravity.CENTER
+            text = "Unicode styles may not support every accented letter. Unsupported characters stay normal."
+            textSize = 10f; setTextColor(p.foreground); gravity = Gravity.CENTER; setPadding(dp(3), dp(3), dp(3), dp(2))
         }
         root.addView(note)
     }
 
     private fun buildEmojiPanel(root: LinearLayout, p: Palette) {
         val heading = TextView(this).apply {
-            text = "EMOJI  •  tap to insert"
-            textSize = 12f; setTextColor(p.foreground); gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, dp(8))
+            text = "EMOJI  •  tap to insert"; textSize = 12f; setTextColor(p.foreground)
+            gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(6))
         }
         root.addView(heading)
-        listOf(
-            "😀 😃 😄 😁 😆 😅 😂 🙂 😉 😊 🥰 😍",
-            "😘 😗 😙 😚 😋 😛 😜 🤪 🤗 🥳 😎 🤩",
-            "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓",
-            "🌹 🌷 🌸 🌺 🌻 🌼 💐 ✨ ⭐ 🌙 ☀️",
-            "👍 👏 🙌 🤝 🙏 💪 👌 ✌️ 🤞 🫶"
-        ).forEach { group ->
-            val line = LinearLayout(this).apply { gravity = Gravity.CENTER }
-            group.split(" ").forEach { emoji ->
-                line.addView(makeButton(emoji, p) { currentInputConnection?.commitText(emoji, 1) },
-                    LinearLayout.LayoutParams(0, dp(39), 1f).apply { setMargins(dp(1), dp(2), dp(1), dp(2)) })
+        val groups = listOf(
+            "😀 😃 😄 😁 😆 😅 😂 🙂 😉 😊 🥰 😍 😘 😗 😙 😚",
+            "😋 😛 😜 🤪 🤗 🥳 😎 🤩 🥺 😭 😢 😡 🤔 🙄 😴 🤤",
+            "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝",
+            "🌹 🌷 🌸 🌺 🌻 🌼 💐 ✨ ⭐ 🌙 ☀️ 🌈 🔥 🎉 🎁 🎂",
+            "👍 👎 👏 🙌 🤝 🙏 💪 👌 ✌️ 🤞 🫶 👋 🤗 💃 🕺 🙋",
+            "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐸 🐵 🐔 🐧",
+            "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥑 🍕 🍔",
+            "⚽ 🏀 🏈 ⚾ 🎾 🏐 🎮 🎧 📱 💻 🚗 ✈️ 🚀 🏆 💎 ☕"
+        )
+        val scroll = ScrollView(this)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        groups.forEach { group ->
+            group.split(" ").chunked(8).forEach { emojis ->
+                val line = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                emojis.forEach { emoji ->
+                    line.addView(makeButton(emoji, p) { currentInputConnection?.commitText(emoji, 1) },
+                        LinearLayout.LayoutParams(0, dp(39), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                }
+                while (line.childCount < 8) line.addView(View(this), LinearLayout.LayoutParams(0, dp(39), 1f))
+                content.addView(line)
             }
-            root.addView(line)
         }
-        root.addView(makeButton("Back to keyboard", p) { panel = "keys"; refresh() }, LinearLayout.LayoutParams(-1, dp(39)))
+        content.addView(makeButton("Back to keyboard", p) { panel = "keys"; refresh() })
+        scroll.addView(content)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, dp(220)))
     }
 
-    private fun makeButton(label: String, p: Palette, action: () -> Unit): Button =
-        Button(this).apply {
-            text = label; textSize = 13f; isAllCaps = false
-            setTextColor(p.foreground); background = rounded(p.key, p.accent, 10)
-            setPadding(dp(2), 0, dp(2), 0); stateListAnimator = null
-            setOnClickListener { action() }
-        }
+    private fun makeButton(label: String, p: Palette, action: () -> Unit): Button = Button(this).apply {
+        text = label; textSize = 13f; isAllCaps = false; setTextColor(p.foreground)
+        background = rounded(p.key, p.accent, 10); setPadding(dp(2), 0, dp(2), 0)
+        stateListAnimator = null; setOnClickListener { action() }
+    }
 
     private fun handleKey(key: String) {
         val ic: InputConnection = currentInputConnection ?: return
         when (key) {
-            "⌫" -> ic.deleteSurroundingText(1, 0)
-            "↵" -> ic.commitText("\n", 1)
+            "⌫" -> {
+                val count = if (fontStyle in listOf("underline", "double_underline", "strike")) 2 else 1
+                if (Build.VERSION.SDK_INT >= 24) ic.deleteSurroundingTextInCodePoints(count, 0)
+                else ic.deleteSurroundingText(count, 0)
+            }
+            "↵" -> {
+                val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+                if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) ic.performEditorAction(action)
+                else ic.commitText("\n", 1)
+            }
+            "space" -> ic.commitText(" ", 1)
             "⇧" -> { shift = !shift; refresh() }
             "?123", "ABC" -> { symbols = !symbols; refresh() }
-            "English" -> { /* Language switching is not enabled until additional layouts are installed. */ }
             "," -> ic.commitText(",", 1)
-            "." -> ic.commitText(".", 1)
+            "." -> {
+                ic.commitText(".", 1)
+                if (prefs.getBoolean("auto_caps", true)) { shift = true; refresh() }
+            }
             else -> {
                 var value = if (key.length == 1 && key[0].isLetter() && shift) key.uppercase() else key
                 if (value.length == 1 && value[0].isLetter()) value = styleText(value, fontStyle)
@@ -209,42 +246,81 @@ class EmnolyxImeService : InputMethodService() {
 
     private fun styleText(input: String, style: String): String {
         val bases = mapOf(
-            "bold" to Pair(0x1D5D4, 0x1D5EE),
-            "italic" to Pair(0x1D608, 0x1D622),
-            "script" to Pair(0x1D4D0, 0x1D4EA),
-            "double" to Pair(0x1D538, 0x1D552),
-            "mono" to Pair(0x1D670, 0x1D68A)
+            "bold" to (0x1D400 to 0x1D41A), "italic" to (0x1D434 to 0x1D44E),
+            "bold_italic" to (0x1D468 to 0x1D482), "script" to (0x1D49C to 0x1D4B6),
+            "bold_script" to (0x1D4D0 to 0x1D4EA), "fraktur" to (0x1D504 to 0x1D51E),
+            "bold_fraktur" to (0x1D56C to 0x1D586), "double" to (0x1D538 to 0x1D552),
+            "sans" to (0x1D5A0 to 0x1D5BA), "sans_bold" to (0x1D5D4 to 0x1D5EE),
+            "sans_italic" to (0x1D608 to 0x1D622), "sans_bold_italic" to (0x1D63C to 0x1D656),
+            "mono" to (0x1D670 to 0x1D68A)
         )
-        val pair = bases[style] ?: return input
-        return input.map { ch ->
-            val cp = ch.code
-            val lower = Character.toLowerCase(cp)
+        val pair = bases[style]
+        val output = StringBuilder()
+        var offset = 0
+        while (offset < input.length) {
+            val cp = input.codePointAt(offset)
+            offset += Character.charCount(cp)
             val upper = Character.toUpperCase(cp)
+            val lower = Character.toLowerCase(cp)
             val mapped = when {
-                lower in 97..122 -> pair.second + lower - 97
-                upper in 65..90 -> pair.first + upper - 65
+                style == "normal" -> cp
+                style == "fullwidth" && upper in 65..90 -> 0xFF21 + upper - 65
+                style == "fullwidth" && lower in 97..122 -> 0xFF41 + lower - 97
+                style == "circled" && upper in 65..90 -> 0x24B6 + upper - 65
+                style == "circled" && lower in 97..122 -> 0x24D0 + lower - 97
+                style == "negative" && upper in 65..90 -> 0x1F150 + upper - 65
+                style == "parenthesized" && lower in 97..122 -> 0x249C + lower - 97
+                style == "squared" && upper in 65..90 -> 0x1F130 + upper - 65
+                style == "smallcaps" && lower in 97..122 -> smallCaps(lower)
+                style == "superscript" -> superscript(cp)
+                style == "subscript" -> subscript(cp)
+                pair != null && lower in 97..122 -> pair.second + lower - 97
+                pair != null && upper in 65..90 -> pair.first + upper - 65
                 else -> cp
             }
-            String(Character.toChars(mapped))
-        }.joinToString("")
+            val safeMapped = if (mapped != cp && Character.getType(mapped) == Character.UNASSIGNED.toInt()) cp else mapped
+            output.appendCodePoint(safeMapped)
+            if (Character.isLetterOrDigit(cp)) {
+                when (style) {
+                    "underline" -> output.append('\u0332')
+                    "double_underline" -> output.append('\u0333')
+                    "strike" -> output.append('\u0336')
+                }
+            }
+        }
+        return output.toString()
+    }
+
+    private fun smallCaps(cp: Int): Int {
+        val chars = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀsᴛᴜᴠᴡxʏᴢ"
+        val index = cp - 97
+        return if (index in chars.indices) chars[index].code else cp
+    }
+    private fun superscript(cp: Int): Int {
+        val from = "0123456789+-=()"
+        val to = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾"
+        val i = from.indexOf(cp.toChar())
+        return if (i >= 0) to[i].code else cp
+    }
+    private fun subscript(cp: Int): Int {
+        val from = "0123456789+-=()"
+        val to = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"
+        val i = from.indexOf(cp.toChar())
+        return if (i >= 0) to[i].code else cp
     }
 
     private fun pasteClipboard() {
         val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         val clip: ClipData? = clipboard.primaryClip
-        if (clip != null && clip.itemCount > 0) {
-            val text = clip.getItemAt(0).coerceToText(this)
-            currentInputConnection?.commitText(text, 1)
-        }
+        if (clip != null && clip.itemCount > 0) currentInputConnection?.commitText(clip.getItemAt(0).coerceToText(this), 1)
     }
 
     @Suppress("DEPRECATION")
     private fun vibrate() {
         try {
             val vibrator = getSystemService(VIBRATOR_SERVICE) as Vibrator
-            if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(12, 35))
-            else vibrator.vibrate(12)
-        } catch (_: Exception) {}
+            if (Build.VERSION.SDK_INT >= 26) vibrator.vibrate(VibrationEffect.createOneShot(12, 35)) else vibrator.vibrate(12)
+        } catch (_: Exception) { }
     }
 
     private fun refresh() { setInputView(buildKeyboard()) }
@@ -252,10 +328,5 @@ class EmnolyxImeService : InputMethodService() {
         setColor(color); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun darken(color: Int): Int {
-        val r = (Color.red(color) * .72).toInt()
-        val g = (Color.green(color) * .72).toInt()
-        val b = (Color.blue(color) * .72).toInt()
-        return Color.rgb(r, g, b)
-    }
+    private fun darken(color: Int): Int = Color.rgb((Color.red(color) * .72).toInt(), (Color.green(color) * .72).toInt(), (Color.blue(color) * .72).toInt())
 }

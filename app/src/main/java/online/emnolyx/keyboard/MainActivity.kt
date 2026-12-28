@@ -96,12 +96,11 @@ class MainActivity : Activity() {
         section(root, "TYPING PREFERENCES")
         addSwitch(root, "Key vibration", "Give a light vibration when typing", "haptics", true)
         addSwitch(root, "Auto-capitalization", "Capitalize the first letter after a sentence", "auto_caps", true)
-        addSwitch(root, "Love key animation", "Enable a subtle heart glow on key press", "love_fx", true)
         addAction(root, "Choose active keyboard", "Open the Android keyboard picker") {
             (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         }
         val privacy = TextView(this).apply {
-            text = "PRIVACY FIRST\\nCore typing and saved preferences stay on this device. Translation and GIF search are online features and are not enabled in this starter release."
+            text = "PRIVACY FIRST\nCore typing and saved preferences stay on this device. Translation, GIF search, photo backgrounds and floating mode are not included in this release."
             textSize = 12f
             setTextColor(Color.rgb(166, 176, 199))
             gravity = Gravity.CENTER

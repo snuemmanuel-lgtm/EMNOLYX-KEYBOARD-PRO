@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <input-method xmlns:android="http://schemas.android.com/apk/res/android">
     <subtype
-        android:label="English"
+        android:label="English (QWERTY)"
         android:imeSubtypeLocale="en_US"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="Français (QWERTY)"
+        android:imeSubtypeLocale="fr_FR"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="Kiswahili (QWERTY)"
+        android:imeSubtypeLocale="sw_KE"
+        android:imeSubtypeMode="keyboard" />
+    <subtype
+        android:label="Kinyarwanda (QWERTY)"
+        android:imeSubtypeLocale="rw_RW"
         android:imeSubtypeMode="keyboard" />
 </input-method>

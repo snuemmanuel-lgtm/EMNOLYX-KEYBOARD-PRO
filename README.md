@@ -1,36 +1,20 @@
-# EMNOLYX KEYBOARD PRO — development build
+# EMNOLYX KEYBOARD PRO 1.1.0
 
-This project is an upgraded native Android InputMethodService starter for EMNOLYX KEYBOARD.
+Android Input Method Editor (IME), designed for a clean QWERTY typing experience.
 
-## Included in this iteration
-- Native Android IME with a refined QWERTY layout.
-- Six local themes: Royal Gold, Neon Purple, Blue Crystal, Love Pink, Classic White and Midnight Black.
-- Premium / Compact keyboard sizing.
-- Working settings screen with persistent theme, size, vibration, auto-capitalization preference and love-effect preference.
-- Font-style panel for newly typed Latin letters (normal, bold, italic, script, double-struck and monospace).
-- Emoji panel with curated emoji rows.
-- Clipboard button that pastes the current Android clipboard item.
-- Optional key vibration.
-- Settings are stored locally with SharedPreferences.
+## Included in this source revision
+- Android IME service with QWERTY and symbols layouts.
+- Dedicated space key, backspace, shift, punctuation, and editor-action aware Enter key.
+- Six selectable themes: Royal Gold, Neon Purple, Blue Crystal, Love Pink, Classic White, and Midnight Black.
+- Twenty-five selectable text treatments. Unicode mathematical alphabets support basic Latin letters; unsupported characters, including many accented letters, remain unchanged. Decorative combining marks are included as optional styles.
+- Emoji panel with common categories. Emoji appearance depends on the Android device font.
+- Clipboard paste shortcut (uses the current Android clipboard item; it is not a clipboard history manager).
+- User settings for theme, key size, vibration, and sentence auto-capitalization.
+- IME locale declarations for English, French, Kiswahili, and Kinyarwanda. The current release provides a Latin QWERTY layout; it does not yet include dictionaries, predictive text, or language-specific autocorrect.
+- Core key input works locally. No network permission is requested.
 
-## Important limitations
-This is a development iteration, not a release-ready keyboard. It has not yet been built and tested on a physical device in this environment.
-- Auto-capitalization and love-effect preferences are saved but their full behavior/animation is not implemented yet.
-- Clipboard is current-item paste only, not a clipboard history manager. Android limits background clipboard access.
-- GIF search, translation, photo backgrounds, floating/one-handed layouts, language switching, predictive text and full accessibility testing remain future work.
-- Unicode styled letters do not exist for every language character; unsupported characters remain unchanged. Some apps/fonts may display Unicode styles differently.
+## Not included yet
+Translation, GIF/sticker search, custom photo backgrounds, floating/one-handed mode, predictive suggestions, full clipboard history, and custom sound packs are not implemented in this release.
 
 ## Build
-Use Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, Gradle 8.9, Android SDK platform 35 and build-tools 35.0.0.
-Build with:
-`gradle --no-daemon assembleDebug`
-
-The APK output is:
-`app/build/outputs/apk/debug/app-debug.apk`
-
-## Install and enable
-1. Install the APK.
-2. Open EMNOLYX Keyboard.
-3. Enable it in Android keyboard settings.
-4. Select EMNOLYX Keyboard from the input-method picker.
-5. Test typing in a notes app before using it in important messages.
+Use the included GitHub Actions workflow to build a debug APK in the cloud. The source has not been device-tested in this package; install the APK on a test device and verify typing in messaging, browser, password, search, and multiline fields before daily use.
