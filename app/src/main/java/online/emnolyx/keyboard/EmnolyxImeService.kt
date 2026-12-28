@@ -35,18 +35,64 @@ class EmnolyxImeService : InputMethodService() {
         "blue" to Palette(Color.rgb(5, 17, 36), Color.WHITE, Color.rgb(15, 48, 82), Color.rgb(64, 190, 255)),
         "love" to Palette(Color.rgb(40, 10, 28), Color.WHITE, Color.rgb(93, 24, 52), Color.rgb(255, 117, 174)),
         "light" to Palette(Color.rgb(235, 239, 247), Color.rgb(26, 31, 45), Color.WHITE, Color.rgb(110, 125, 160)),
-        "black" to Palette(Color.rgb(8, 9, 13), Color.WHITE, Color.rgb(35, 37, 45), Color.rgb(112, 119, 139))
+        "black" to Palette(Color.rgb(8, 9, 13), Color.WHITE, Color.rgb(35, 37, 45), Color.rgb(112, 119, 139)),
+        "emerald" to Palette(Color.rgb(5,  20, 15), Color.rgb(220, 255, 235), Color.rgb(15, 65, 42), Color.rgb(54, 220, 139)),
+        "sunset" to Palette(Color.rgb(45, 20, 10), Color.rgb(255, 235, 220), Color.rgb(91, 42, 20), Color.rgb(255, 130, 65)),
+        "crystal" to Palette(Color.rgb(8, 30, 38), Color.rgb(220, 250, 255), Color.rgb(18, 67, 78), Color.rgb(70, 220, 235)),
+        "rose" to Palette(Color.rgb(38, 17, 27), Color.rgb(255, 230, 240), Color.rgb(83, 37, 57), Color.rgb(224, 135, 170))
     )
 
     private val fontStyles = listOf(
-        "normal" to "Normal", "bold" to "Bold", "italic" to "Italic", "bold_italic" to "Bold Italic",
-        "script" to "Script", "bold_script" to "Bold Script", "fraktur" to "Fraktur", "bold_fraktur" to "Bold Fraktur",
-        "double" to "Double-struck", "sans" to "Sans-serif", "sans_bold" to "Sans Bold", "sans_italic" to "Sans Italic",
-        "sans_bold_italic" to "Sans Bold Italic", "mono" to "Monospace", "circled" to "Circled",
-        "negative" to "Negative Circled", "parenthesized" to "Parenthesized", "squared" to "Squared",
-        "fullwidth" to "Fullwidth", "smallcaps" to "Small Caps", "superscript" to "Superscript",
-        "subscript" to "Subscript", "underline" to "Underline", "double_underline" to "Double Underline",
-        "strike" to "Strikethrough"
+        "normal" to "Normal",
+        "bold" to "Bold",
+        "italic" to "Italic",
+        "bold_italic" to "Bold Italic",
+        "script" to "Script",
+        "bold_script" to "Bold Script",
+        "fraktur" to "Fraktur",
+        "bold_fraktur" to "Bold Fraktur",
+        "double" to "Double-struck",
+        "sans" to "Sans-serif",
+        "sans_bold" to "Sans Bold",
+        "sans_italic" to "Sans Italic",
+        "sans_bold_italic" to "Sans Bold Italic",
+        "mono" to "Monospace",
+        "circled" to "Circled",
+        "negative" to "Negative Circled",
+        "parenthesized" to "Parenthesized",
+        "squared" to "Squared",
+        "fullwidth" to "Fullwidth",
+        "smallcaps" to "Small Caps",
+        "superscript" to "Superscript",
+        "subscript" to "Subscript",
+        "underline" to "Underline",
+        "double_underline" to "Double Underline",
+        "strike" to "Strikethrough",
+        "bold_underline" to "Bold Underline",
+        "italic_underline" to "Italic Underline",
+        "script_underline" to "Script Underline",
+        "fraktur_underline" to "Fraktur Underline",
+        "double_doubleline" to "Double-struck Double Line",
+        "sans_underline" to "Sans Underline",
+        "mono_underline" to "Mono Underline",
+        "bold_strike" to "Bold Strike",
+        "italic_strike" to "Italic Strike",
+        "script_strike" to "Script Strike",
+        "fraktur_strike" to "Fraktur Strike",
+        "sans_strike" to "Sans Strike",
+        "mono_strike" to "Mono Strike",
+        "bold_doubleline" to "Bold Double Line",
+        "italic_doubleline" to "Italic Double Line",
+        "script_doubleline" to "Script Double Line",
+        "fraktur_doubleline" to "Fraktur Double Line",
+        "sans_doubleline" to "Sans Double Line",
+        "mono_doubleline" to "Mono Double Line",
+        "bold_fullwidth" to "Bold Fullwidth",
+        "italic_fullwidth" to "Italic Fullwidth",
+        "bold_smallcaps" to "Bold Small Caps",
+        "italic_smallcaps" to "Italic Small Caps",
+        "bold_circled" to "Bold Circled",
+        "bold_parenthesized" to "Bold Parenthesized"
     )
 
     override fun onCreateInputView(): View {
@@ -140,7 +186,7 @@ class EmnolyxImeService : InputMethodService() {
 
     private fun buildFontPanel(root: LinearLayout, p: Palette) {
         val heading = TextView(this).apply {
-            text = "25 TEXT STYLES  •  applies to new typing"; textSize = 11f
+            text = "50 TEXT STYLES  •  applies to new typing"; textSize = 11f
             setTextColor(p.foreground); gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(6))
         }
         root.addView(heading)
@@ -245,6 +291,7 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     private fun styleText(input: String, style: String): String {
+        val decoratedBase = style.substringBefore("_underline").substringBefore("_strike").substringBefore("_doubleline").substringBefore("_fullwidth").substringBefore("_smallcaps").substringBefore("_circled").substringBefore("_parenthesized")
         val bases = mapOf(
             "bold" to (0x1D400 to 0x1D41A), "italic" to (0x1D434 to 0x1D44E),
             "bold_italic" to (0x1D468 to 0x1D482), "script" to (0x1D49C to 0x1D4B6),
@@ -254,7 +301,7 @@ class EmnolyxImeService : InputMethodService() {
             "sans_italic" to (0x1D608 to 0x1D622), "sans_bold_italic" to (0x1D63C to 0x1D656),
             "mono" to (0x1D670 to 0x1D68A)
         )
-        val pair = bases[style]
+        val pair = bases[style] ?: bases[decoratedBase]
         val output = StringBuilder()
         var offset = 0
         while (offset < input.length) {
@@ -264,14 +311,14 @@ class EmnolyxImeService : InputMethodService() {
             val lower = Character.toLowerCase(cp)
             val mapped = when {
                 style == "normal" -> cp
-                style == "fullwidth" && upper in 65..90 -> 0xFF21 + upper - 65
-                style == "fullwidth" && lower in 97..122 -> 0xFF41 + lower - 97
-                style == "circled" && upper in 65..90 -> 0x24B6 + upper - 65
-                style == "circled" && lower in 97..122 -> 0x24D0 + lower - 97
+                (style == "fullwidth" || style.endsWith("_fullwidth")) && upper in 65..90 -> 0xFF21 + upper - 65
+                (style == "fullwidth" || style.endsWith("_fullwidth")) && lower in 97..122 -> 0xFF41 + lower - 97
+                (style == "circled" || style.endsWith("_circled")) && upper in 65..90 -> 0x24B6 + upper - 65
+                (style == "circled" || style.endsWith("_circled")) && lower in 97..122 -> 0x24D0 + lower - 97
                 style == "negative" && upper in 65..90 -> 0x1F150 + upper - 65
-                style == "parenthesized" && lower in 97..122 -> 0x249C + lower - 97
+                (style == "parenthesized" || style.endsWith("_parenthesized")) && lower in 97..122 -> 0x249C + lower - 97
                 style == "squared" && upper in 65..90 -> 0x1F130 + upper - 65
-                style == "smallcaps" && lower in 97..122 -> smallCaps(lower)
+                (style == "smallcaps" || style.endsWith("_smallcaps")) && lower in 97..122 -> smallCaps(lower)
                 style == "superscript" -> superscript(cp)
                 style == "subscript" -> subscript(cp)
                 pair != null && lower in 97..122 -> pair.second + lower - 97
@@ -282,9 +329,13 @@ class EmnolyxImeService : InputMethodService() {
             output.appendCodePoint(safeMapped)
             if (Character.isLetterOrDigit(cp)) {
                 when (style) {
-                    "underline" -> output.append('\u0332')
-                    "double_underline" -> output.append('\u0333')
+                    "underline", "double_underline" -> output.append('\u0332')
                     "strike" -> output.append('\u0336')
+                    else -> when {
+                        style.endsWith("_underline") -> output.append('\u0332')
+                        style.endsWith("_doubleline") -> output.append('\u0333')
+                        style.endsWith("_strike") -> output.append('\u0336')
+                    }
                 }
             }
         }

@@ -22,7 +22,11 @@ class MainActivity : Activity() {
         "blue" to "Blue Crystal",
         "love" to "Love Pink",
         "light" to "Classic White",
-        "black" to "Midnight Black"
+        "black" to "Midnight Black",
+        "emerald" to "Emerald Green",
+        "sunset" to "Sunset Orange",
+        "crystal" to "Crystal Cyan",
+        "rose" to "Rose Gold"
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
