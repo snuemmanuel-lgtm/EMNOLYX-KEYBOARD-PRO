@@ -496,7 +496,7 @@ class EmnolyxImeService : InputMethodService() {
                 }
                 if (key == "⇧" || key == "↵") {
                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 100f)
-                    translationY = -dp(4)
+                    translationY = -dp(4).toFloat()
                 }
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
