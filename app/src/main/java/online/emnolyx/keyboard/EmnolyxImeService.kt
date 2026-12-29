@@ -502,12 +502,14 @@ class EmnolyxImeService : InputMethodService() {
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = Color.BLACK
                             style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = dp(7).toFloat()
+                            strokeWidth = dp(7).toFloat() / 0.6f
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
                         }
                         val w = width.toFloat()
                         val h = height.toFloat()
+                        canvas.save()
+                        canvas.scale(0.6f, 0.6f, w / 2f, h / 2f)
                         if (key == "⇧") {
                             canvas.drawLine(w * 0.5f, h * 0.25f, w * 0.5f, h * 0.75f, paint)
                             canvas.drawLine(w * 0.25f, h * 0.49f, w * 0.5f, h * 0.25f, paint)
@@ -518,6 +520,7 @@ class EmnolyxImeService : InputMethodService() {
                             canvas.drawLine(w * 0.43f, h * 0.47f, w * 0.25f, h * 0.68f, paint)
                             canvas.drawLine(w * 0.25f, h * 0.68f, w * 0.43f, h * 0.88f, paint)
                         }
+                        canvas.restore()
                     } else {
                         super.onDraw(canvas)
                     }
