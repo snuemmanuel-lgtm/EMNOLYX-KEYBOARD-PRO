@@ -1,19 +1,28 @@
-# EMNOLYX KEYBOARD PRO 2.0.1
+# EMNOLYX KEYBOARD PRO 3.0.0
 
-A native Android Input Method Editor (IME) with a QWERTY layout.
+A native Android Input Method Editor (IME) redesigned around a Samsung-style compact keyboard layout.
 
-## Included
-- QWERTY and symbols layouts with shift, punctuation, backspace, space, and editor-action aware Enter.
-- Ten selectable color themes: Royal Gold, Neon Purple, Blue Crystal, Love Pink, Classic White, Midnight Black, Emerald Green, Sunset Orange, Crystal Cyan, and Rose Gold.
-- Fifty selectable text styles and combinations. These are Unicode text transformations, not installed system fonts. Unicode coverage varies; unsupported characters, including many Kinyarwanda/French accented letters, remain unchanged.
-- Emoji picker with common categories.
-- Clipboard paste shortcut for the current Android clipboard item (not clipboard history).
-- Settings for theme, key size, vibration, and sentence auto-capitalization.
-- IME locale declarations for English, French, Kiswahili, and Kinyarwanda. The keyboard currently uses a Latin QWERTY layout and does not provide dictionaries, predictive text, or language-specific autocorrect.
-- Core key input is local; no network permission is requested.
+## Keyboard layout
+- A permanent number row above the QWERTY letters.
+- QWERTY rows, Shift, Backspace, symbols, comma, full-width Space and editor-action-aware Enter.
+- A slim, icon-only toolbar (Emoji, Clipboard, Keyboard, Fonts, Microphone, Settings and More); toolbar controls are not presented as cards.
+- Solid, high-contrast key colors. Royal Gold uses a black base, vivid yellow letter keys, amber number keys and white special keys. Other themes replace the key colors rather than using transparent overlays.
+- Emoji picker remains an open grid without square emoji cards.
 
-## Not included yet
-Translation, GIF/sticker search, custom photo backgrounds, floating/one-handed mode, predictive suggestions, full clipboard history, and custom sound packs.
+## Personalization
+- Ten selectable color themes.
+- Fifty Unicode text styles. These are text transformations, not installed phone fonts. Unsupported accented letters remain unchanged.
+- Persistent controls for keyboard height (240–370 dp), keyboard width (80–100%) and key label size (14–28 sp). Values are applied when the keyboard is reopened.
+- Keyboard language labels: English (UK), Kinyarwanda, French and Kiswahili. The layout remains Latin QWERTY.
+
+## Voice typing and translation
+- Voice typing uses Android SpeechRecognizer. The user must grant microphone permission in Keyboard Studio. Actual language availability depends on the speech recognition service installed on the phone; Kinyarwanda recognition is not guaranteed by this app. Speech recognition may use online services depending on the provider and device settings.
+- Translate opens Google Translate in a browser using selected text or the current clipboard text. It is an online hand-off, not an embedded/offline translator; the user reviews and copies the translated result back.
+
+## Privacy and limitations
+- Ordinary key input, theme choice and size preferences are processed/stored locally by this app.
+- Voice recognition is handled by the selected Android speech service. Translation sends text to the external translation website only when the user taps Translate.
+- No predictive typing, dictionary/autocorrect, GIF search, full clipboard history, photo background, floating mode or one-handed mode is included in this release.
 
 ## Build and test
-The GitHub Actions workflow builds a debug APK in the cloud. This source package has not yet been built or tested on a physical device. After a successful cloud build, test typing in messaging, browser, password, search, and multiline fields before relying on it daily.
+The GitHub Actions workflow builds a debug APK in the cloud. This source package has not yet been built or tested on a physical phone. After a successful cloud build, test number row, all letter keys, Shift, Backspace, Space, Enter, emoji, font selection, themes, size controls, voice typing permission and translation hand-off in multiple apps.
