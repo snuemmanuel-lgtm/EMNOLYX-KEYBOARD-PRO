@@ -16,6 +16,8 @@ import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.speech.RecognitionListener
@@ -36,9 +38,19 @@ class EmnolyxImeService : InputMethodService() {
     private val prefs by lazy { getSharedPreferences("keyboard_prefs", Context.MODE_PRIVATE) }
     private var shift = false
     private var symbols = false
+    private var symbolPage = 0
     private var panel = "keys"
     private var fontStyle = "normal"
     private var speechRecognizer: SpeechRecognizer? = null
+    private val deleteHandler = Handler(Looper.getMainLooper())
+    private var isDeleting = false
+    private val deleteRunnable = object : Runnable {
+        override fun run() {
+            if (!isDeleting) return
+            deleteOneCharacter()
+            deleteHandler.postDelayed(this, 15)
+        }
+    }
 
     private data class Palette(
         val background: Int,
@@ -100,6 +112,8 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        isDeleting = false
+        deleteHandler.removeCallbacks(deleteRunnable)
         stopVoiceInput(false)
         super.onDestroy()
     }
@@ -168,13 +182,18 @@ class EmnolyxImeService : InputMethodService() {
         val rowsAfterNumbers = if (symbols) 3 else 4
         val rowHeight = ((keyboardHeight - 43 - 1 - 12) / (rowsAfterNumbers + 1)).coerceIn(34, 62)
 
-        // The number row is always visible, including while using the symbols layout.
         addKeyRow(root, (1..9).map { it.toString() } + "0", p, rowHeight, keyFont - 1f, "number")
 
         if (symbols) {
-            addKeyRow(root, listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"), p, rowHeight, keyFont, "normal")
-            addKeyRow(root, listOf("=", "*", "\"", "'", ":", ";", "!", "?", "⌫"), p, rowHeight, keyFont, "symbols")
-            addKeyRow(root, listOf("ABC", ",", "space", ".", "↵"), p, rowHeight, keyFont, "bottom")
+            if (symbolPage == 0) {
+                addKeyRow(root, listOf("@", "#", "$", "%", "&", "-", "+", "(", ")", "/"), p, rowHeight, keyFont, "normal")
+                addKeyRow(root, listOf("=", "*", "\"", "'", ":", ";", "!", "?", "⌫"), p, rowHeight, keyFont, "symbols")
+                addKeyRow(root, listOf("ABC", "2/2", ",", "space", ".", "↵"), p, rowHeight, keyFont, "bottom")
+            } else {
+                addKeyRow(root, listOf("[", "]", "{", "}", "<", ">", "^", "_", "\\", "|"), p, rowHeight, keyFont, "normal")
+                addKeyRow(root, listOf("~", "`", "€", "£", "¥", "•", "°", "…", "⌫"), p, rowHeight, keyFont, "symbols")
+                addKeyRow(root, listOf("ABC", "1/2", ",", "space", ".", "↵"), p, rowHeight, keyFont, "bottom")
+            }
         } else {
             addKeyRow(root, "qwertyuiop".map { it.toString() }, p, rowHeight, keyFont, "normal")
             addKeyRow(root, "asdfghjkl".map { it.toString() }, p, rowHeight, keyFont, "middle")
@@ -187,6 +206,7 @@ class EmnolyxImeService : InputMethodService() {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
+            setBackgroundColor(Color.BLACK)
         }
         keys.forEach { key ->
             val isBottomAction = key in listOf("?123", "ABC", "⇧", "⌫", "↵", ",", ".")
@@ -220,7 +240,28 @@ class EmnolyxImeService : InputMethodService() {
                 isClickable = true
                 isFocusable = true
                 stateListAnimator = null
-                setOnClickListener { handleKey(key) }
+                if (key == "⌫") {
+                    setOnTouchListener { _, event ->
+                        when (event.action) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                isDeleting = true
+                                deleteOneCharacter()
+                                deleteHandler.removeCallbacks(deleteRunnable)
+                                deleteHandler.postDelayed(deleteRunnable, 250)
+                                true
+                            }
+                            android.view.MotionEvent.ACTION_UP,
+                            android.view.MotionEvent.ACTION_CANCEL -> {
+                                isDeleting = false
+                                deleteHandler.removeCallbacks(deleteRunnable)
+                                true
+                            }
+                            else -> true
+                        }
+                    }
+                } else {
+                    setOnClickListener { handleKey(key) }
+                }
             }
             val weight = when (key) {
                 "space" -> 4.1f
@@ -229,7 +270,7 @@ class EmnolyxImeService : InputMethodService() {
                 else -> 1f
             }
             line.addView(keyView, LinearLayout.LayoutParams(0, dp(height - 4), weight).apply {
-                setMargins(dp(1), dp(2), dp(1), dp(2))
+                setMargins(dp(2), dp(3), dp(2), dp(3))
             })
         }
         parent.addView(line, LinearLayout.LayoutParams(-1, dp(height)))
@@ -346,13 +387,28 @@ class EmnolyxImeService : InputMethodService() {
         refresh()
     }
 
+    private fun deleteOneCharacter() {
+        val ic = currentInputConnection ?: return
+        try {
+            val selected = ic.getSelectedText(0)
+            if (!selected.isNullOrEmpty()) {
+                ic.commitText("", 1)
+            } else {
+                if (Build.VERSION.SDK_INT >= 24) {
+                    ic.deleteSurroundingTextInCodePoints(1, 0)
+                } else {
+                    ic.deleteSurroundingText(1, 0)
+                }
+            }
+        } catch (_: Exception) {
+            ic.deleteSurroundingText(1, 0)
+        }
+    }
+
     private fun handleKey(key: String) {
         val ic: InputConnection = currentInputConnection ?: return
         when (key) {
-            "⌫" -> {
-                val count = if (fontStyle in listOf("underline", "double_underline", "strike")) 2 else 1
-                if (Build.VERSION.SDK_INT >= 24) ic.deleteSurroundingTextInCodePoints(count, 0) else ic.deleteSurroundingText(count, 0)
-            }
+            "⌫" -> deleteOneCharacter()
             "↵" -> {
                 val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
                 if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) ic.performEditorAction(action)
@@ -360,7 +416,10 @@ class EmnolyxImeService : InputMethodService() {
             }
             "space" -> ic.commitText(" ", 1)
             "⇧" -> { shift = !shift; refresh() }
-            "?123", "ABC" -> { symbols = !symbols; refresh() }
+            "?123" -> { symbols = true; symbolPage = 0; refresh() }
+            "ABC" -> { symbols = false; symbolPage = 0; refresh() }
+            "1/2" -> { symbolPage = 0; refresh() }
+            "2/2" -> { symbolPage = 1; refresh() }
             "," -> ic.commitText(",", 1)
             "." -> {
                 ic.commitText(".", 1)
