@@ -7,6 +7,7 @@ import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -37,6 +38,7 @@ import android.widget.LinearLayout
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -92,7 +94,17 @@ class EmnolyxImeService : InputMethodService() {
         "love_rising" to Palette(Color.rgb(30, 4, 18), Color.WHITE, Color.rgb(245, 75, 135), Color.rgb(255, 150, 190), Color.WHITE, Color.rgb(150, 30, 80)),
         "love_purple" to Palette(Color.rgb(15, 5, 30), Color.WHITE, Color.rgb(125, 65, 190), Color.rgb(205, 145, 255), Color.WHITE, Color.rgb(75, 30, 125)),
         "love_rose" to Palette(Color.rgb(30, 8, 18), Color.WHITE, Color.rgb(225, 105, 150), Color.rgb(255, 180, 205), Color.WHITE, Color.rgb(145, 45, 90)),
-        "love_gold" to Palette(Color.rgb(25, 15, 3), Color.WHITE, Color.rgb(205, 145, 35), Color.rgb(255, 210, 95), Color.WHITE, Color.rgb(125, 80, 15))
+        "love_gold" to Palette(Color.rgb(25, 15, 3), Color.WHITE, Color.rgb(205, 145, 35), Color.rgb(255, 210, 95), Color.WHITE, Color.rgb(125, 80, 15)),
+        "ocean" to Palette(Color.rgb(3, 17, 35), Color.WHITE, Color.rgb(20, 145, 170), Color.rgb(65, 220, 235), Color.WHITE, Color.rgb(15, 75, 125)),
+        "fire" to Palette(Color.rgb(30, 7, 4), Color.WHITE, Color.rgb(220, 55, 25), Color.rgb(255, 155, 35), Color.WHITE, Color.rgb(145, 35, 12)),
+        "galaxy" to Palette(Color.rgb(13, 5, 35), Color.WHITE, Color.rgb(105, 55, 190), Color.rgb(70, 145, 255), Color.WHITE, Color.rgb(55, 30, 115)),
+        "tropical" to Palette(Color.rgb(4, 25, 13), Color.WHITE, Color.rgb(35, 155, 75), Color.rgb(235, 215, 55), Color.WHITE, Color.rgb(20, 95, 45)),
+        "bliss" to Palette(Color.rgb(30, 7, 17), Color.WHITE, Color.rgb(225, 75, 115), Color.rgb(255, 155, 75), Color.WHITE, Color.rgb(145, 40, 65)),
+        "arctic" to Palette(Color.rgb(5, 20, 32), Color.WHITE, Color.rgb(90, 195, 220), Color.rgb(205, 235, 245), Color.WHITE, Color.rgb(45, 100, 135)),
+        "rainbow" to Palette(Color.rgb(18, 8, 28), Color.WHITE, Color.rgb(205, 65, 155), Color.rgb(85, 190, 245), Color.WHITE, Color.rgb(105, 55, 175)),
+        "hearts_red" to Palette(Color.rgb(30, 4, 12), Color.WHITE, Color.rgb(205, 35, 65), Color.rgb(255, 115, 135), Color.WHITE, Color.rgb(125, 15, 40)),
+        "hearts_green" to Palette(Color.rgb(4, 24, 12), Color.WHITE, Color.rgb(35, 145, 75), Color.rgb(125, 230, 155), Color.WHITE, Color.rgb(15, 85, 40)),
+        "hearts_pink" to Palette(Color.rgb(24, 5, 28), Color.WHITE, Color.rgb(190, 65, 165), Color.rgb(245, 145, 220), Color.WHITE, Color.rgb(105, 30, 115))
     )
 
     private val fontStyles = listOf(
@@ -158,32 +170,103 @@ class EmnolyxImeService : InputMethodService() {
         return selectedLoveTheme().isNotEmpty() && prefs.getBoolean("love_animations", true)
     }
 
+    private fun loadKeyboardBackground(uriString: String, targetWidth: Int, targetHeight: Int): android.graphics.Bitmap? {
+        return try {
+            val uri = android.net.Uri.parse(uriString)
+            val bounds = android.graphics.BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, bounds)
+            }
+
+            var sample = 1
+            while (
+                bounds.outWidth / sample > targetWidth * 2 ||
+                bounds.outHeight / sample > targetHeight * 2
+            ) {
+                sample *= 2
+            }
+
+            val options = android.graphics.BitmapFactory.Options().apply {
+                inSampleSize = sample.coerceAtLeast(1)
+            }
+            contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, options)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private fun buildKeyboard(): View {
-        val p = themes[prefs.getString("theme", "gold")] ?: themes.getValue("gold")
+        val selectedTheme = prefs.getString("theme", "gold") ?: "gold"
+        val p = themes[selectedTheme] ?: themes.getValue("gold")
         val height = prefs.getInt("keyboard_height_dp", 286).coerceIn(240, 370)
         val widthPercent = prefs.getInt("keyboard_width_percent", 100).coerceIn(80, 100)
         val screenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         val sideInset = ((screenWidthDp * (100 - widthPercent)) / 200).coerceAtLeast(0)
 
+        val heartThemes = setOf("hearts_red", "hearts_green", "hearts_pink")
+        val blackBackgroundThemes = setOf("ocean", "fire", "galaxy", "tropical", "bliss", "arctic", "rainbow")
+        val isHeartTheme = selectedTheme in heartThemes
+        val backgroundUri = prefs.getString("keyboard_background_uri", null)
+        val hasPhotoBackground = !backgroundUri.isNullOrBlank()
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(4) + dp(sideInset), dp(3), dp(4) + dp(sideInset), dp(4))
-            setBackgroundColor(p.background)
+            setBackgroundColor(
+                if (hasPhotoBackground || isHeartTheme || selectedTheme in blackBackgroundThemes) {
+                    Color.BLACK
+                } else {
+                    p.background
+                }
+            )
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height))
             minimumHeight = dp(height)
         }
 
         buildToolbar(root, p)
 
-        if (isLoveAnimationEnabled()) {
+        if (isLoveAnimationEnabled() || isHeartTheme || hasPhotoBackground) {
             val stage = FrameLayout(this)
             root.addView(stage, LinearLayout.LayoutParams(-1, dp(height - 51)))
 
-            stage.addView(
-                LoveAnimationView(this, selectedLoveTheme()),
-                FrameLayout.LayoutParams(-1, -1)
-            )
+            if (hasPhotoBackground) {
+                val bitmap = loadKeyboardBackground(
+                    backgroundUri!!,
+                    resources.displayMetrics.widthPixels,
+                    dp(height - 51)
+                )
+                if (bitmap != null) {
+                    stage.addView(
+                        ImageView(this).apply {
+                            setImageBitmap(bitmap)
+                            scaleType = ImageView.ScaleType.CENTER_CROP
+                        },
+                        FrameLayout.LayoutParams(-1, -1)
+                    )
+                }
+            } else if (isLoveAnimationEnabled()) {
+                stage.addView(
+                    LoveAnimationView(this, selectedLoveTheme()),
+                    FrameLayout.LayoutParams(-1, -1)
+                )
+            } else if (isHeartTheme) {
+                stage.addView(
+                    HeartPatternView(this, selectedTheme),
+                    FrameLayout.LayoutParams(-1, -1)
+                )
+            }
+
+            if (hasPhotoBackground && isLoveAnimationEnabled()) {
+                stage.addView(
+                    LoveAnimationView(this, selectedLoveTheme()),
+                    FrameLayout.LayoutParams(-1, -1)
+                )
+            }
 
             val content = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -317,7 +400,12 @@ class EmnolyxImeService : InputMethodService() {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(if (isLoveAnimationEnabled()) Color.TRANSPARENT else Color.BLACK)
+            val currentTheme = prefs.getString("theme", "gold") ?: "gold"
+            val hasPhotoBackground = !prefs.getString("keyboard_background_uri", null).isNullOrBlank()
+            val transparentRows = isLoveAnimationEnabled() ||
+                currentTheme in setOf("hearts_red", "hearts_green", "hearts_pink") ||
+                hasPhotoBackground
+            setBackgroundColor(if (transparentRows) Color.TRANSPARENT else Color.BLACK)
             if (rowType == "middle") {
                 setPadding(dp(18), 0, dp(18), 0)
             }
@@ -349,7 +437,13 @@ class EmnolyxImeService : InputMethodService() {
                     isSpecial -> p.special
                     else -> p.key
                 }
-                background = rounded(color, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
+                val selectedTheme = prefs.getString("theme", "gold") ?: "gold"
+                val isHeartTheme = selectedTheme in setOf("hearts_red", "hearts_green", "hearts_pink")
+                val hasPhotoBackground = !prefs.getString("keyboard_background_uri", null).isNullOrBlank()
+                val keyColor = if (isHeartTheme || hasPhotoBackground) {
+                    Color.argb(145, Color.red(color), Color.green(color), Color.blue(color))
+                } else color
+                background = rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
                 setPadding(dp(1), 0, dp(1), 0)
                 isClickable = true
                 isFocusable = true
@@ -1124,6 +1218,66 @@ class EmnolyxImeService : InputMethodService() {
             }
 
             if (attached) postInvalidateDelayed(90L)
+        }
+    }
+
+    private inner class HeartPatternView(
+        context: Context,
+        private val themeKey: String
+    ) : View(context) {
+
+        private val heartPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val heartPath = Path()
+
+        private val positions = listOf(
+            .08f to .12f, .24f to .08f, .43f to .16f, .63f to .09f,
+            .84f to .15f, .96f to .34f, .76f to .32f, .52f to .38f,
+            .29f to .31f, .09f to .48f, .20f to .68f, .43f to .58f,
+            .65f to .69f, .88f to .57f, .96f to .84f, .73f to .91f,
+            .48f to .83f, .27f to .92f, .06f to .86f
+        )
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            canvas.drawColor(Color.BLACK)
+
+            val colors = when (themeKey) {
+                "hearts_green" -> listOf(
+                    Color.rgb(40, 220, 105),
+                    Color.rgb(125, 245, 165),
+                    Color.rgb(20, 155, 75)
+                )
+                "hearts_pink" -> listOf(
+                    Color.rgb(255, 105, 205),
+                    Color.rgb(190, 105, 255),
+                    Color.rgb(245, 165, 225)
+                )
+                else -> listOf(
+                    Color.rgb(255, 55, 85),
+                    Color.rgb(220, 25, 55),
+                    Color.rgb(255, 135, 150)
+                )
+            }
+
+            positions.forEachIndexed { index, position ->
+                val size = dp(7 + index % 4).toFloat()
+                val x = width * position.first
+                val y = height * position.second
+
+                heartPath.reset()
+                heartPath.moveTo(0f, size * .35f)
+                heartPath.cubicTo(-size * .9f, -size * .25f, -size * .55f, -size * .9f, 0f, -size * .42f)
+                heartPath.cubicTo(size * .55f, -size * .9f, size * .9f, -size * .25f, 0f, size * .35f)
+
+                val color = colors[index % colors.size]
+                heartPaint.color = Color.argb(125, Color.red(color), Color.green(color), Color.blue(color))
+                heartPaint.style = Paint.Style.FILL
+
+                canvas.save()
+                canvas.translate(x, y)
+                canvas.drawPath(heartPath, heartPaint)
+                canvas.restore()
+            }
         }
     }
 

@@ -17,6 +17,7 @@ import android.widget.*
 
 class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("keyboard_prefs", Context.MODE_PRIVATE) }
+    private val REQUEST_BACKGROUND_IMAGE = 402
     private lateinit var status: TextView
     private lateinit var micStatus: TextView
 
@@ -36,7 +37,17 @@ class MainActivity : Activity() {
         ThemeInfo("Rising Hearts", "love_rising", Color.rgb(255, 105, 160)),
         ThemeInfo("Purple Glow", "love_purple", Color.rgb(160, 90, 220)),
         ThemeInfo("Rose Romance", "love_rose", Color.rgb(240, 125, 165)),
-        ThemeInfo("Golden Love", "love_gold", Color.rgb(235, 180, 55))
+        ThemeInfo("Golden Love", "love_gold", Color.rgb(235, 180, 55)),
+        ThemeInfo("Ocean Aurora", "ocean", Color.rgb(35, 190, 205)),
+        ThemeInfo("Fire Fusion", "fire", Color.rgb(245, 75, 35)),
+        ThemeInfo("Galaxy Dream", "galaxy", Color.rgb(115, 65, 220)),
+        ThemeInfo("Tropical Mix", "tropical", Color.rgb(75, 205, 90)),
+        ThemeInfo("Sunset Bliss", "bliss", Color.rgb(245, 105, 125)),
+        ThemeInfo("Arctic Glow", "arctic", Color.rgb(115, 220, 235)),
+        ThemeInfo("Rainbow Pulse", "rainbow", Color.rgb(220, 65, 155)),
+        ThemeInfo("Red Hearts", "hearts_red", Color.rgb(225, 35, 65)),
+        ThemeInfo("Green Hearts", "hearts_green", Color.rgb(35, 175, 90)),
+        ThemeInfo("Pink-Purple Hearts", "hearts_pink", Color.rgb(205, 75, 175))
     )
     private val languages = listOf(
         "English (UK)" to "en-GB", "Kinyarwanda" to "rw-RW", "Français" to "fr-FR", "Kiswahili" to "sw-KE"
@@ -44,6 +55,15 @@ class MainActivity : Activity() {
     private val translateLanguages = listOf(
         "English" to "en", "Kinyarwanda" to "rw", "Français" to "fr", "Kiswahili" to "sw"
     )
+
+    private fun chooseBackgroundImage() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, REQUEST_BACKGROUND_IMAGE)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +84,7 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(255, 207, 55)); gravity = Gravity.CENTER
         })
         content.addView(TextView(this).apply {
-            text = "KEYBOARD PRO  •  VERSION 3.0.0"; textSize = 11f; letterSpacing = .12f
+            text = "KEYBOARD PRO  •  VERSION 3.4.0"; textSize = 11f; letterSpacing = .12f
             setTextColor(Color.rgb(182, 191, 208)); gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(14))
         })
         status = TextView(this).apply {
@@ -83,15 +103,64 @@ class MainActivity : Activity() {
         }
 
         section(content, "KEYBOARD THEME", "Hitamo ibara rihita rihindura keys zose")
-        val themeButton = TextView(this).apply {
-            text = "🎨  Choose Keyboard Theme     ▾"
-            textSize = 14f
+        val themeButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
             background = rounded(Color.rgb(42, 49, 64), Color.rgb(105, 120, 145), 9)
-            setPadding(dp(10), dp(13), dp(10), dp(13))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
             isClickable = true
             isFocusable = true
+
+            addView(object : View(this@MainActivity) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    val cx = width / 2f
+                    val cy = height / 2f
+                    val r = dp(10).toFloat()
+                    val path = android.graphics.Path().apply {
+                        moveTo(cx, cy - r)
+                        cubicTo(cx + r * 1.5f, cy - r * 1.4f, cx + r * 1.5f, cy + r, cx, cy + r)
+                        cubicTo(cx - r * 1.5f, cy + r, cx - r * 1.6f, cy - r * .4f, cx, cy - r)
+                        close()
+                    }
+                    paint.color = Color.WHITE
+                    paint.style = android.graphics.Paint.Style.FILL
+                    canvas.drawPath(path, paint)
+
+                    val colors = listOf(
+                        Color.rgb(245, 75, 75), Color.rgb(255, 190, 55),
+                        Color.rgb(65, 190, 115), Color.rgb(65, 145, 235)
+                    )
+                    val spots = listOf(
+                        cx - r * .55f to cy - r * .35f,
+                        cx + r * .25f to cy - r * .55f,
+                        cx + r * .65f to cy + r * .1f,
+                        cx - r * .2f to cy + r * .55f
+                    )
+                    spots.forEachIndexed { i, point ->
+                        paint.color = colors[i]
+                        canvas.drawCircle(point.first, point.second, dp(2).toFloat(), paint)
+                    }
+                    paint.color = Color.rgb(42, 49, 64)
+                    canvas.drawCircle(cx + r * .25f, cy + r * .65f, dp(3).toFloat(), paint)
+                }
+            }, LinearLayout.LayoutParams(dp(30), dp(30)))
+
+            addView(TextView(this@MainActivity).apply {
+                text = "  Choose Keyboard Theme"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+            })
+
+            addView(TextView(this@MainActivity).apply {
+                text = "  ▾"
+                textSize = 16f
+                setTextColor(Color.WHITE)
+            })
             setOnClickListener { showThemePicker() }
         }
         content.addView(themeButton, LinearLayout.LayoutParams(-1, -2).apply {
@@ -173,19 +242,162 @@ class MainActivity : Activity() {
     }
 
     private fun showThemePicker() {
-        val names = themes.map { it.name }.toTypedArray()
-        val selected = prefs.getString("theme", "gold")
-        val selectedIndex = themes.indexOfFirst { it.key == selected }.coerceAtLeast(0)
+        val selected = prefs.getString("theme", "gold") ?: "gold"
+        var pickerDialog: android.app.AlertDialog? = null
+        val scroll = ScrollView(this)
+        val grid = GridLayout(this).apply {
+            columnCount = 2
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
 
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Choose Keyboard Theme")
-            .setSingleChoiceItems(names, selectedIndex) { dialog, which ->
-                prefs.edit().putString("theme", themes[which].key).apply()
-                dialog.dismiss()
-                buildScreen()
+        themes.forEach { theme ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(7), dp(8), dp(7), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(Color.rgb(25, 29, 40))
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(if (theme.key == selected) 2 else 1),
+                        if (theme.key == selected) theme.color else Color.rgb(65, 72, 88))
+                }
+                setOnClickListener {
+                    prefs.edit().putString("theme", theme.key).apply()
+                    pickerDialog?.dismiss()
+                    buildScreen()
+                }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+
+            val preview = object : View(this) {
+                private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    super.onDraw(canvas)
+                    val heart = theme.key in setOf("hearts_red", "hearts_green", "hearts_pink")
+                    val bg = if (heart || theme.key in setOf("ocean", "fire", "galaxy", "tropical", "bliss", "arctic", "rainbow"))
+                        Color.BLACK else when (theme.key) {
+                            "gold" -> Color.rgb(35, 28, 8)
+                            "light" -> Color.rgb(220, 225, 232)
+                            "black" -> Color.rgb(12, 14, 19)
+                            else -> Color.rgb(18, 15, 27)
+                        }
+                    canvas.drawColor(bg)
+
+                    if (heart) {
+                        val heartColor = theme.color
+                        paint.color = Color.argb(150, Color.red(heartColor), Color.green(heartColor), Color.blue(heartColor))
+                        paint.textSize = dp(11).toFloat()
+                        listOf(.08f to .25f, .3f to .7f, .55f to .2f, .82f to .65f, .92f to .2f).forEach {
+                            canvas.drawText("♥", width * it.first, height * it.second, paint)
+                        }
+                    }
+
+                    val rainbowColors = listOf(
+                        Color.RED, Color.rgb(255, 145, 30), Color.YELLOW,
+                        Color.GREEN, Color.CYAN, Color.BLUE, Color.MAGENTA
+                    )
+                    val keyRows = listOf("QWERTYUIOP", "ASDFGHJKL", "⇧ZXCVBNM⌫")
+                    val gap = dp(3).toFloat()
+                    val rowH = (height * .23f).coerceAtLeast(dp(10).toFloat())
+                    keyRows.forEachIndexed { row, letters ->
+                        val count = letters.length
+                        val keyW = (width - gap * (count + 1)) / count
+                        letters.forEachIndexed { index, letter ->
+                            val left = gap + index * (keyW + gap)
+                            val top = dp(5).toFloat() + row * (rowH + gap)
+                            val color = if (theme.key == "rainbow") rainbowColors[index % rainbowColors.size] else theme.color
+                            paint.color = if (heart) Color.argb(155, Color.red(color), Color.green(color), Color.blue(color)) else color
+                            canvas.drawRoundRect(left, top, left + keyW, top + rowH, dp(3).toFloat(), dp(3).toFloat(), paint)
+                            paint.color = if (theme.key == "light") Color.DKGRAY else Color.WHITE
+                            paint.textSize = dp(7).toFloat()
+                            paint.textAlign = android.graphics.Paint.Align.CENTER
+                            canvas.drawText(letter, left + keyW / 2, top + rowH * .7f, paint)
+                        }
+                    }
+                }
+            }
+            card.addView(preview, LinearLayout.LayoutParams(-1, dp(65)))
+            card.addView(TextView(this).apply {
+                text = theme.name + if (theme.key == selected) "  ✓" else ""
+                textSize = 11f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                setPadding(0, dp(7), 0, 0)
+            })
+            grid.addView(card, GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(105)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            })
+        }
+
+        val pickerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+
+        val galleryButton = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(30, 38, 53))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.rgb(75, 155, 220))
+            }
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(android.R.drawable.ic_menu_gallery)
+                imageTintList = android.content.res.ColorStateList.valueOf(Color.rgb(90, 190, 255))
+            }, LinearLayout.LayoutParams(dp(25), dp(25)))
+            addView(TextView(this@MainActivity).apply {
+                text = "  Choose Photo Background"
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+            })
+            setOnClickListener {
+                pickerDialog?.dismiss()
+                chooseBackgroundImage()
+            }
+        }
+
+        pickerContent.addView(galleryButton, LinearLayout.LayoutParams(-1, dp(50)))
+
+        if (!prefs.getString("keyboard_background_uri", null).isNullOrBlank()) {
+            val removePhotoButton = TextView(this).apply {
+                text = "✕  Remove Photo Background"
+                textSize = 13f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = rounded(Color.rgb(48, 25, 32), Color.rgb(190, 65, 85), 9)
+                setOnClickListener {
+                    prefs.edit().remove("keyboard_background_uri").apply()
+                    pickerDialog?.dismiss()
+                    buildScreen()
+                    Toast.makeText(this@MainActivity, "Photo background removed.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            pickerContent.addView(removePhotoButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
+                topMargin = dp(7)
+            })
+        }
+
+        pickerContent.addView(grid)
+        scroll.addView(pickerContent)
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Choose Keyboard Theme (25)")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
+        pickerDialog = dialog
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * .94f).toInt(),
+            (resources.displayMetrics.heightPixels * .82f).toInt()
+        )
     }
 
     private fun addSlider(parent: LinearLayout, label: String, min: Int, max: Int, initial: Int, unit: String, onChange: (Int) -> Unit) {
@@ -265,6 +477,24 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Microphone permission irahari. Ushobora gukoresha voice button.", Toast.LENGTH_LONG).show()
         } else {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 301)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_BACKGROUND_IMAGE && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+            prefs.edit().putString("keyboard_background_uri", uri.toString()).apply()
+            buildScreen()
+            Toast.makeText(this, "Photo background selected.", Toast.LENGTH_SHORT).show()
         }
     }
 
