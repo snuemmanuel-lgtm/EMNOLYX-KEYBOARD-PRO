@@ -158,7 +158,7 @@ class EmnolyxImeService : InputMethodService() {
 
         if (isLoveAnimationEnabled()) {
             val stage = FrameLayout(this)
-            root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+            root.addView(stage, LinearLayout.LayoutParams(-1, dp(height - 51)))
 
             stage.addView(
                 LoveAnimationView(this, selectedLoveTheme()),
@@ -545,15 +545,19 @@ class EmnolyxImeService : InputMethodService() {
                 }
 
                 val preview = TextView(this).apply {
-                    text = value.replace("\n", " ")
-                    textSize = 12f
+                    text = value
+                    textSize = 13f
                     setTextColor(p.foreground)
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(5), 0, dp(5), 0)
+                    setSingleLine(false)
+                    maxLines = Int.MAX_VALUE
+                    ellipsize = null
+                    gravity = Gravity.TOP or Gravity.START
+                    includeFontPadding = true
+                    setLineSpacing(dp(2).toFloat(), 1.0f)
+                    setPadding(dp(7), dp(8), dp(7), dp(8))
+                    minHeight = dp(44)
                 }
-                row.addView(preview, LinearLayout.LayoutParams(0, dp(44), 1f))
+                row.addView(preview, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
                 val paste = makePanelButton("Paste", p) {
                     currentInputConnection?.commitText(value, 1)
@@ -578,7 +582,7 @@ class EmnolyxImeService : InputMethodService() {
                     setMargins(dp(2), 0, dp(2), 0)
                 })
 
-                list.addView(row, LinearLayout.LayoutParams(-1, dp(49)))
+                list.addView(row, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
             }
         }
 
