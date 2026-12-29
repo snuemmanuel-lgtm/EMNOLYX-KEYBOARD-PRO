@@ -500,9 +500,9 @@ class EmnolyxImeService : InputMethodService() {
                 override fun onDraw(canvas: android.graphics.Canvas) {
                     if (key == "⇧" || key == "↵") {
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            color = if (key == "⇧") p.accent else Color.BLACK
+                            color = Color.BLACK
                             style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = (if (key == "↵") dp(9) else dp(7)).toFloat() / 0.6f
+                            strokeWidth = dp(3).toFloat() / 0.6f
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
                         }
@@ -511,14 +511,28 @@ class EmnolyxImeService : InputMethodService() {
                         canvas.save()
                         canvas.scale(0.6f, 0.6f, w / 2f, h / 2f)
                         if (key == "⇧") {
-                            canvas.drawLine(w * 0.5f, h * 0.25f, w * 0.5f, h * 0.75f, paint)
-                            canvas.drawLine(w * 0.25f, h * 0.49f, w * 0.5f, h * 0.25f, paint)
-                            canvas.drawLine(w * 0.75f, h * 0.49f, w * 0.5f, h * 0.25f, paint)
+                            val arrow = android.graphics.Path().apply {
+                                moveTo(w * 0.5f, h * 0.20f)
+                                lineTo(w * 0.23f, h * 0.48f)
+                                lineTo(w * 0.39f, h * 0.48f)
+                                lineTo(w * 0.39f, h * 0.78f)
+                                lineTo(w * 0.61f, h * 0.78f)
+                                lineTo(w * 0.61f, h * 0.48f)
+                                lineTo(w * 0.77f, h * 0.48f)
+                                close()
+                            }
+                            canvas.drawPath(arrow, paint)
                         } else {
-                            canvas.drawLine(w * 0.72f, h * 0.22f, w * 0.72f, h * 0.68f, paint)
-                            canvas.drawLine(w * 0.72f, h * 0.68f, w * 0.25f, h * 0.68f, paint)
-                            canvas.drawLine(w * 0.43f, h * 0.47f, w * 0.25f, h * 0.68f, paint)
-                            canvas.drawLine(w * 0.25f, h * 0.68f, w * 0.43f, h * 0.88f, paint)
+                            val arrow = android.graphics.Path().apply {
+                                moveTo(w * 0.72f, h * 0.20f)
+                                lineTo(w * 0.72f, h * 0.62f)
+                                quadTo(w * 0.72f, h * 0.72f, w * 0.62f, h * 0.72f)
+                                lineTo(w * 0.32f, h * 0.72f)
+                                moveTo(w * 0.47f, h * 0.56f)
+                                lineTo(w * 0.32f, h * 0.72f)
+                                lineTo(w * 0.47f, h * 0.88f)
+                            }
+                            canvas.drawPath(arrow, paint)
                         }
                         canvas.restore()
                     } else {
@@ -551,8 +565,8 @@ class EmnolyxImeService : InputMethodService() {
                 val keyColor = if (isHeartTheme || hasPhotoBackground) {
                     Color.argb(145, Color.red(color), Color.green(color), Color.blue(color))
                 } else color
-                background = if (key == "⇧") {
-                    null
+                background = if (key == "⇧" || key == "↵") {
+                    rounded(Color.WHITE, Color.rgb(215, 218, 224), 5)
                 } else {
                     rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
                 }
