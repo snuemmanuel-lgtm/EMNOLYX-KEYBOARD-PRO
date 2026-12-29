@@ -131,6 +131,7 @@ class MainActivity : Activity() {
         addSwitch(content, "Key vibration", "Vibration ntoya iyo ukanze key", "haptics", true)
         addSwitch(content, "Auto-capitalization", "Inyuguti nkuru nyuma y'interuro", "auto_caps", true)
         addSwitch(content, "Love animations", "Animations zigaragara muri Love themes gusa", "love_animations", true)
+        addSwitch(content, "Auto Clipboard", "Bika copied text muri Clipboard History", "auto_clipboard", false)
 
         content.addView(TextView(this).apply {
             text = "VOICE TYPING uses Android Speech Recognition; availability and language support depend on the speech service installed on your phone. TRANSLATE opens an online translation page. Typing and keyboard preferences are handled locally."
