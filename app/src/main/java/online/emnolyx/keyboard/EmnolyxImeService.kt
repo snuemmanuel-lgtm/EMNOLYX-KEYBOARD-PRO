@@ -535,7 +535,7 @@ class EmnolyxImeService : InputMethodService() {
     private fun darken(color: Int): Int = Color.rgb((Color.red(color) * .72).toInt(), (Color.green(color) * .72).toInt(), (Color.blue(color) * .72).toInt())
 
     private inner class ToolbarIconView(context: Context, private val kind: String, private val color: Int) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@ToolbarIconView.color; style = Paint.Style.STROKE; strokeWidth = dp(1.8).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@ToolbarIconView.color; style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
             val sx = width / 24f; val sy = height / 24f
