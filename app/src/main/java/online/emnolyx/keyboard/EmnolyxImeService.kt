@@ -3,6 +3,7 @@ package online.emnolyx.keyboard
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ClipDescription
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -25,12 +26,16 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.text.InputType
 import android.text.TextUtils
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
+import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -45,6 +50,12 @@ class EmnolyxImeService : InputMethodService() {
     private var panel = "keys"
     private var emojiCategory = 0
     private var fontStyle = "normal"
+    private val selectedClips = mutableSetOf<String>()
+    private var clipboardManager: ClipboardManager? = null
+    private val clipboardListener =
+        ClipboardManager.OnPrimaryClipChangedListener {
+            savePrimaryClipIfAllowed()
+        }
     private var speechRecognizer: SpeechRecognizer? = null
     private val deleteHandler = Handler(Looper.getMainLooper())
     private var isDeleting = false
@@ -101,6 +112,12 @@ class EmnolyxImeService : InputMethodService() {
         "bold_circled" to "Bold Circled", "bold_parenthesized" to "Bold Parenthesized"
     )
 
+    override fun onCreate() {
+        super.onCreate()
+        clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
+    }
+
     override fun onCreateInputView(): View {
         fontStyle = prefs.getString("font_style", "normal") ?: "normal"
         return buildKeyboard()
@@ -121,6 +138,8 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     override fun onDestroy() {
+        clipboardManager?.removePrimaryClipChangedListener(clipboardListener)
+        clipboardManager = null
         isDeleting = false
         deleteHandler.removeCallbacks(deleteRunnable)
         stopVoiceInput(false)
@@ -490,6 +509,26 @@ class EmnolyxImeService : InputMethodService() {
         return true
     }
 
+    private fun savePrimaryClipIfAllowed() {
+        try {
+            val clip = clipboardManager?.primaryClip ?: return
+            if (clip.itemCount == 0) return
+
+            if (Build.VERSION.SDK_INT >= 33 &&
+                clip.description.extras?.getBoolean(
+                    ClipDescription.EXTRA_IS_SENSITIVE, false
+                ) == true
+            ) return
+
+            val value = clip.getItemAt(0).coerceToText(this)?.toString()
+            if (!value.isNullOrBlank()) saveClip(value)
+        } catch (_: SecurityException) {
+            // Android may restrict clipboard access.
+        } catch (_: Exception) {
+            // Ignore invalid clipboard content.
+        }
+    }
+
     private fun buildClipboardPanel(root: LinearLayout, p: Palette, keyboardHeight: Int) {
         root.addView(panelHeading("CLIPBOARD HISTORY", p))
 
@@ -515,7 +554,6 @@ class EmnolyxImeService : InputMethodService() {
             val value = if (clip != null && clip.itemCount > 0) {
                 clip.getItemAt(0).coerceToText(this)?.toString()
             } else null
-
             if (value.isNullOrBlank()) {
                 Toast.makeText(this, "Clipboard is empty.", Toast.LENGTH_SHORT).show()
             } else {
@@ -524,68 +562,127 @@ class EmnolyxImeService : InputMethodService() {
                 refresh()
             }
         }
-
         root.addView(actions, LinearLayout.LayoutParams(-1, dp(57)))
+
+        val search = EditText(this).apply {
+            hint = "Search clipboard history..."
+            textSize = 13f
+            setTextColor(p.foreground)
+            setHintTextColor(p.foreground)
+            singleLine = true
+            setPadding(dp(10), 0, dp(10), 0)
+            background = rounded(p.key, p.accent, 8)
+        }
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply {
+            setMargins(dp(5), dp(2), dp(5), dp(5))
+        })
+
+        val selectionActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val selectAll = makePanelButton("Select all", p) { }
+        val deleteSelected = makePanelButton("Delete selected", p) { }
+        selectionActions.addView(selectAll, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            setMargins(dp(3), 0, dp(3), 0)
+        })
+        selectionActions.addView(deleteSelected, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            setMargins(dp(3), 0, dp(3), 0)
+        })
+        root.addView(selectionActions, LinearLayout.LayoutParams(-1, dp(42)))
 
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
+        val allClips = getSavedClips()
+        var visibleClips = allClips
 
-        val clips = getSavedClips()
-        if (clips.isEmpty()) {
-            list.addView(panelNote("No saved clips yet. Select text or save your clipboard.", p))
-        } else {
-            clips.forEachIndexed { index, value ->
-                val row = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(3), dp(2), dp(3), dp(2))
-                }
-
-                val preview = TextView(this).apply {
-                    text = value
-                    textSize = 13f
-                    setTextColor(p.foreground)
-                    setSingleLine(false)
-                    maxLines = Int.MAX_VALUE
-                    ellipsize = null
-                    gravity = Gravity.TOP or Gravity.START
-                    includeFontPadding = true
-                    setLineSpacing(dp(2).toFloat(), 1.0f)
-                    setPadding(dp(7), dp(8), dp(7), dp(8))
-                    minHeight = dp(44)
-                }
-                row.addView(preview, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-
-                val paste = makePanelButton("Paste", p) {
-                    currentInputConnection?.commitText(value, 1)
-                    panel = "keys"
-                    refresh()
-                }
-                row.addView(paste, LinearLayout.LayoutParams(dp(52), dp(36)).apply {
-                    setMargins(dp(2), 0, dp(2), 0)
-                })
-
-                val delete = makePanelButton("Delete", p) {
-                    val updated = getSavedClips()
-                    if (index in updated.indices) {
-                        updated.removeAt(index)
-                        val array = JSONArray()
-                        updated.forEach { array.put(it) }
-                        prefs.edit().putString("saved_clips", array.toString()).apply()
+        lateinit var renderClips: (String) -> Unit
+        renderClips = { query ->
+            list.removeAllViews()
+            visibleClips = allClips.filter { it.contains(query, ignoreCase = true) }
+            if (visibleClips.isEmpty()) {
+                list.addView(panelNote(
+                    if (allClips.isEmpty()) "No saved clips yet." else "No matching clips found.", p
+                ))
+            } else {
+                visibleClips.forEach { value ->
+                    val row = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(3), dp(2), dp(3), dp(2))
                     }
-                    refresh()
-                }
-                row.addView(delete, LinearLayout.LayoutParams(dp(58), dp(36)).apply {
-                    setMargins(dp(2), 0, dp(2), 0)
-                })
+                    val check = CheckBox(this).apply {
+                        isChecked = value in selectedClips
+                        buttonTintList = android.content.res.ColorStateList.valueOf(p.accent)
+                        setOnCheckedChangeListener { _, checked ->
+                            if (checked) selectedClips.add(value) else selectedClips.remove(value)
+                        }
+                    }
+                    row.addView(check, LinearLayout.LayoutParams(dp(38), dp(44)))
 
-                list.addView(row, LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(4) })
+                    val preview = TextView(this).apply {
+                        text = value
+                        textSize = 13f
+                        setTextColor(p.foreground)
+                        setSingleLine(false)
+                        maxLines = Int.MAX_VALUE
+                        ellipsize = null
+                        gravity = Gravity.TOP or Gravity.START
+                        includeFontPadding = true
+                        setLineSpacing(dp(2).toFloat(), 1.0f)
+                        setPadding(dp(5), dp(8), dp(5), dp(8))
+                        minHeight = dp(44)
+                    }
+                    row.addView(preview, LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                    ))
+                    val paste = makePanelButton("Paste", p) {
+                        currentInputConnection?.commitText(value, 1)
+                        panel = "keys"
+                        refresh()
+                    }
+                    row.addView(paste, LinearLayout.LayoutParams(dp(55), dp(36)).apply {
+                        setMargins(dp(2), 0, dp(2), 0)
+                    })
+                    list.addView(row, LinearLayout.LayoutParams(
+                        -1, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(4) })
+                }
             }
         }
 
+        selectAll.setOnClickListener {
+            if (visibleClips.isNotEmpty() && visibleClips.all { it in selectedClips }) {
+                selectedClips.removeAll(visibleClips.toSet())
+            } else {
+                selectedClips.addAll(visibleClips)
+            }
+            renderClips(search.text.toString())
+        }
+        deleteSelected.setOnClickListener {
+            if (selectedClips.isEmpty()) {
+                Toast.makeText(this, "Select clips to delete first.", Toast.LENGTH_SHORT).show()
+            } else {
+                val updated = getSavedClips().filterNot { it in selectedClips }
+                val array = JSONArray()
+                updated.forEach { array.put(it) }
+                prefs.edit().putString("saved_clips", array.toString()).apply()
+                selectedClips.clear()
+                Toast.makeText(this, "Selected clips deleted.", Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                renderClips(s?.toString().orEmpty())
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        renderClips("")
         scroll.addView(list)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
 
