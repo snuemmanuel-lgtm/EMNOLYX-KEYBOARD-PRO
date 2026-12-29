@@ -198,6 +198,8 @@ class MainActivity : Activity() {
 
         section(content, "TYPING PREFERENCES", "Igenzure uko keyboard yitwara")
         addSwitch(content, "Key vibration", "Vibration ntoya iyo ukanze key", "haptics", true)
+        addSwitch(content, "Key Click Sound", "Ijwi rya click iyo ukanze key", "key_click_sound", true)
+        addSwitch(content, "Speak Keys", "Vuga inyuguti n'ibimenyetso ukandaho", "speak_keys", false)
         addSwitch(content, "Auto-capitalization", "Inyuguti nkuru nyuma y'interuro", "auto_caps", true)
         addSwitch(content, "Love animations", "Animations zigaragara muri Love themes gusa", "love_animations", true)
         addSwitch(content, "Auto Clipboard", "Bika copied text muri Clipboard History", "auto_clipboard", false)

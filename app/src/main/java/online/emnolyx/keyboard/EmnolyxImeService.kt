@@ -16,6 +16,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -25,6 +26,8 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import android.text.InputType
 import android.text.TextUtils
 import android.text.Editable
@@ -62,6 +65,7 @@ class EmnolyxImeService : InputMethodService() {
             savePrimaryClipIfAllowed()
         }
     private var speechRecognizer: SpeechRecognizer? = null
+    private var keyTextToSpeech: TextToSpeech? = null
     private val deleteHandler = Handler(Looper.getMainLooper())
     private var isDeleting = false
     private val deleteRunnable = object : Runnable {
@@ -129,6 +133,11 @@ class EmnolyxImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+        keyTextToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                keyTextToSpeech?.language = Locale.getDefault()
+            }
+        }
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
         clipboardManager?.addPrimaryClipChangedListener(clipboardListener)
     }
@@ -158,6 +167,9 @@ class EmnolyxImeService : InputMethodService() {
         isDeleting = false
         deleteHandler.removeCallbacks(deleteRunnable)
         stopVoiceInput(false)
+        keyTextToSpeech?.stop()
+        keyTextToSpeech?.shutdown()
+        keyTextToSpeech = null
         super.onDestroy()
     }
 
@@ -945,7 +957,39 @@ class EmnolyxImeService : InputMethodService() {
         }
     }
 
+    private fun playKeyFeedback(key: String) {
+        if (prefs.getBoolean("key_click_sound", true)) {
+            try {
+                val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+            } catch (_: Exception) { }
+        }
+
+        if (prefs.getBoolean("speak_keys", false)) {
+            val spoken = when (key) {
+                "space" -> "Space"
+                "⌫" -> "Backspace"
+                "↵" -> "Enter"
+                "⇧" -> "Shift"
+                "?123" -> "Symbols"
+                "ABC" -> "Letters"
+                "," -> "Comma"
+                "." -> "Full stop"
+                else -> key
+            }
+            try {
+                keyTextToSpeech?.speak(
+                    spoken,
+                    TextToSpeech.QUEUE_ADD,
+                    null,
+                    "emnolyx_key"
+                )
+            } catch (_: Exception) { }
+        }
+    }
+
     private fun handleKey(key: String) {
+        playKeyFeedback(key)
         val ic: InputConnection = currentInputConnection ?: return
         when (key) {
             "⌫" -> deleteOneCharacter()
