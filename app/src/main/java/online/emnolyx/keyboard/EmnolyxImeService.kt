@@ -569,7 +569,7 @@ class EmnolyxImeService : InputMethodService() {
             textSize = 13f
             setTextColor(p.foreground)
             setHintTextColor(p.foreground)
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(10), 0, dp(10), 0)
             background = rounded(p.key, p.accent, 8)
         }
@@ -597,7 +597,7 @@ class EmnolyxImeService : InputMethodService() {
             setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val allClips = getSavedClips()
-        var visibleClips = allClips
+        var visibleClips: List<String> = allClips
 
         lateinit var renderClips: (String) -> Unit
         renderClips = { query ->
