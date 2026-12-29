@@ -1,4 +1,4 @@
-# EMNOLYX KEYBOARD PRO 2.0.0
+# EMNOLYX KEYBOARD PRO 2.0.1
 
 A native Android Input Method Editor (IME) with a QWERTY layout.
 

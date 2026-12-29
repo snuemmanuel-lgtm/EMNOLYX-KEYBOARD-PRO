@@ -120,10 +120,13 @@ class EmnolyxImeService : InputMethodService() {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(p.background, darken(p.background)))
         }
         val toolbar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        listOf("Aa", "☺", "▣", "⚙").forEachIndexed { index, label ->
-            val item = TextView(this).apply {
-                text = label; textSize = 19f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(p.foreground); background = rounded(p.key, p.accent, 13)
+        val tools = listOf(Triple("Aa", "Fonts", 0), Triple("☻", "Emoji", 1), Triple("▤", "Paste", 2), Triple("⚙", "Settings", 3))
+        tools.forEach { (glyph, caption, index) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                background = rounded(p.key, p.accent, 13); isClickable = true; isFocusable = true
+                addView(TextView(this@EmnolyxImeService).apply { text = glyph; textSize = 19f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD; setTextColor(p.foreground) })
+                addView(TextView(this@EmnolyxImeService).apply { text = caption; textSize = 8f; gravity = Gravity.CENTER; setTextColor(p.foreground) })
                 setOnClickListener {
                     when (index) {
                         0 -> { panel = if (panel == "fonts") "keys" else "fonts"; refresh() }
@@ -133,7 +136,7 @@ class EmnolyxImeService : InputMethodService() {
                     }
                 }
             }
-            toolbar.addView(item, LinearLayout.LayoutParams(0, dp(40), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(5)) })
+            toolbar.addView(item, LinearLayout.LayoutParams(0, dp(46), 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(5)) })
         }
         root.addView(toolbar)
         when (panel) {
@@ -221,8 +224,8 @@ class EmnolyxImeService : InputMethodService() {
 
     private fun buildEmojiPanel(root: LinearLayout, p: Palette) {
         val heading = TextView(this).apply {
-            text = "EMOJI  •  tap to insert"; textSize = 12f; setTextColor(p.foreground)
-            gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(6))
+            text = "EMOJI  •  kanda emoji uyishyire mu butumwa"; textSize = 11f
+            setTextColor(p.foreground); gravity = Gravity.CENTER; setPadding(0, dp(5), 0, dp(7))
         }
         root.addView(heading)
         val groups = listOf(
@@ -235,20 +238,35 @@ class EmnolyxImeService : InputMethodService() {
             "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥑 🍕 🍔",
             "⚽ 🏀 🏈 ⚾ 🎾 🏐 🎮 🎧 📱 💻 🚗 ✈️ 🚀 🏆 💎 ☕"
         )
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        groups.forEach { group ->
+        val labels = listOf("FACES & FEELINGS", "MORE FACES", "HEARTS", "NATURE & LOVE", "PEOPLE & HANDS", "ANIMALS", "FOOD", "ACTIVITIES & OBJECTS")
+        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = true; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(2),0,dp(2),dp(2)) }
+        groups.forEachIndexed { groupIndex, group ->
+            content.addView(TextView(this).apply {
+                text = labels[groupIndex]; textSize = 9f; typeface = Typeface.DEFAULT_BOLD
+                setTextColor(p.accent); setPadding(dp(5),dp(7),dp(5),dp(3)); letterSpacing = .08f
+            })
             group.split(" ").chunked(8).forEach { emojis ->
-                val line = LinearLayout(this).apply { gravity = Gravity.CENTER }
+                val line = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
                 emojis.forEach { emoji ->
-                    line.addView(makeButton(emoji, p) { currentInputConnection?.commitText(emoji, 1) },
-                        LinearLayout.LayoutParams(0, dp(39), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                    val cell = TextView(this).apply {
+                        text = emoji; textSize = 25f; gravity = Gravity.CENTER
+                        setTextColor(Color.WHITE); includeFontPadding = true
+                        isClickable = true; isFocusable = true
+                        setOnClickListener { currentInputConnection?.commitText(emoji, 1); if (prefs.getBoolean("haptics", true)) vibrate() }
+                    }
+                    line.addView(cell, LinearLayout.LayoutParams(0, dp(42), 1f).apply { setMargins(dp(1),dp(1),dp(1),dp(1)) })
                 }
-                while (line.childCount < 8) line.addView(View(this), LinearLayout.LayoutParams(0, dp(39), 1f))
+                while (line.childCount < 8) line.addView(View(this), LinearLayout.LayoutParams(0, dp(42), 1f))
                 content.addView(line)
             }
         }
-        content.addView(makeButton("Back to keyboard", p) { panel = "keys"; refresh() })
+        val back = TextView(this).apply {
+            text = "⌨   Back to keyboard"; textSize = 12f; gravity = Gravity.CENTER
+            setTextColor(p.foreground); background = rounded(p.key,p.accent,12); setPadding(dp(8),dp(9),dp(8),dp(9))
+            setOnClickListener { panel = "keys"; refresh() }
+        }
+        content.addView(back, LinearLayout.LayoutParams(-1,dp(42)).apply { topMargin = dp(5) })
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, dp(220)))
     }
