@@ -435,7 +435,7 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     private fun buildKeys(root: LinearLayout, p: Palette, keyboardHeight: Int) {
-        val keyFont = prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25).toFloat()
+        val keyFont = prefs.getInt("key_font_size_sp", 25).coerceIn(10, 30).toFloat()
         val rowsAfterNumbers = if (symbols) 3 else 4
         val rowHeight = ((keyboardHeight - 43 - 1 - 12) / (rowsAfterNumbers + 1)).coerceIn(34, 62)
 
@@ -488,8 +488,11 @@ class EmnolyxImeService : InputMethodService() {
                 }
                 textSize = when (key) {
                     "space" -> (fontSize - 7f).coerceAtLeast(9f)
-                    "?123", "ABC", "⇧", "⌫", "↵" -> (fontSize - 4f).coerceAtLeast(10f)
+                    "?123", "ABC", "⌫" -> (fontSize - 4f).coerceAtLeast(10f)
                     else -> fontSize
+                }
+                if (key == "⇧" || key == "↵") {
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 35f)
                 }
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER

@@ -176,7 +176,7 @@ class MainActivity : Activity() {
         }
 
         section(content, "KEY FONT SIZE", "Kongera cyangwa ugabanye inyuguti ziri kuri keys")
-        addSlider(content, "Letter size", 10, 25, prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25), "sp") { value ->
+        addSlider(content, "Letter size", 10, 30, prefs.getInt("key_font_size_sp", 25).coerceIn(10, 30), "sp") { value ->
             prefs.edit().putInt("key_font_size_sp", value).apply(); updateStatus()
         }
 
@@ -511,7 +511,7 @@ class MainActivity : Activity() {
         val theme = themes.firstOrNull { it.key == prefs.getString("theme", "gold") }?.name ?: "Royal Gold"
         val height = prefs.getInt("keyboard_height_dp", 286)
         val width = prefs.getInt("keyboard_width_percent", 100)
-        val font = prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25)
+        val font = prefs.getInt("key_font_size_sp", 25).coerceIn(10, 30)
         status.text = "$theme   •   ${height}dp high   •   $width% width   •   ${font}sp keys\nChanges apply when keyboard is reopened."
     }
 
