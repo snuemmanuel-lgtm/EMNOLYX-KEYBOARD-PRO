@@ -311,7 +311,7 @@ class MainActivity : Activity() {
                             paint.color = if (theme.key == "light") Color.DKGRAY else Color.WHITE
                             paint.textSize = dp(7).toFloat()
                             paint.textAlign = android.graphics.Paint.Align.CENTER
-                            canvas.drawText(letter, left + keyW / 2, top + rowH * .7f, paint)
+                            canvas.drawText(letter.toString(), left + keyW / 2, top + rowH * .7f, paint)
                         }
                     }
                 }
