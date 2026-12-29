@@ -502,7 +502,7 @@ class EmnolyxImeService : InputMethodService() {
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                             color = if (key == "⇧") p.accent else Color.BLACK
                             style = android.graphics.Paint.Style.STROKE
-                            strokeWidth = dp(7).toFloat() / 0.6f
+                            strokeWidth = (if (key == "↵") dp(9) else dp(7)).toFloat() / 0.6f
                             strokeCap = android.graphics.Paint.Cap.ROUND
                             strokeJoin = android.graphics.Paint.Join.ROUND
                         }
@@ -551,10 +551,10 @@ class EmnolyxImeService : InputMethodService() {
                 val keyColor = if (isHeartTheme || hasPhotoBackground) {
                     Color.argb(145, Color.red(color), Color.green(color), Color.blue(color))
                 } else color
-                background = when (key) {
-                    "⇧" -> rounded(Color.BLACK, p.accent, 5)
-                    "↵" -> rounded(Color.WHITE, Color.rgb(215, 218, 224), 5)
-                    else -> rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
+                background = if (key == "⇧") {
+                    null
+                } else {
+                    rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
                 }
                 setPadding(dp(1), 0, dp(1), 0)
                 isClickable = true
