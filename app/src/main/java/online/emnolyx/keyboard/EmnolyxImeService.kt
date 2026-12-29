@@ -662,9 +662,7 @@ class EmnolyxImeService : InputMethodService() {
 
             clipboardPreview = value.trim().split(Regex("\\s+")).firstOrNull()
 
-            if (prefs.getBoolean("auto_clipboard", false)) {
-                saveClip(value)
-            }
+            saveClip(value)
 
             Handler(Looper.getMainLooper()).post {
                 if (isInputViewShown) refresh()
@@ -688,29 +686,28 @@ class EmnolyxImeService : InputMethodService() {
             setPadding(dp(10), 0, dp(10), 0)
             background = rounded(p.key, p.accent, 8)
         }
-        root.addView(search, LinearLayout.LayoutParams(-1, dp(42)).apply {
-            setMargins(dp(5), dp(2), dp(5), dp(5))
+        root.addView(search, LinearLayout.LayoutParams(-1, dp(40)).apply {
+            setMargins(dp(5), dp(2), dp(5), dp(4))
         })
 
         var selectionMode = false
         var allClips = getSavedClips()
         var visibleClips: List<String> = allClips
 
-        val selectionActions = LinearLayout(this).apply {
+        val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-
         val selectAll = makePanelButton("Select all", p) {}
-        val deleteButton = makePanelButton("🗑 Delete", p) {}
+        val deleteButton = makePanelButton("Select", p) {}
 
-        selectionActions.addView(selectAll, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+        actions.addView(selectAll, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
             setMargins(dp(3), 0, dp(3), 0)
         })
-        selectionActions.addView(deleteButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+        actions.addView(deleteButton, LinearLayout.LayoutParams(0, dp(34), 1f).apply {
             setMargins(dp(3), 0, dp(3), 0)
         })
-        root.addView(selectionActions, LinearLayout.LayoutParams(-1, dp(42)))
+        root.addView(actions, LinearLayout.LayoutParams(-1, dp(38)))
 
         val scroll = ScrollView(this)
         val list = LinearLayout(this).apply {
@@ -720,12 +717,12 @@ class EmnolyxImeService : InputMethodService() {
 
         lateinit var renderClips: (String) -> Unit
 
-        fun updateSelectionButtons() {
+        fun updateButtons() {
             selectAll.visibility = if (selectionMode) View.VISIBLE else View.GONE
-            deleteButton.text = if (selectionMode && selectedClips.isNotEmpty()) {
-                "🗑 Delete (${selectedClips.size})"
-            } else {
-                "🗑 Delete"
+            deleteButton.text = when {
+                !selectionMode -> "Select"
+                selectedClips.isNotEmpty() -> "🗑 Delete (${selectedClips.size})"
+                else -> "Cancel"
             }
             deleteButton.setTextColor(
                 if (selectionMode && selectedClips.isNotEmpty()) Color.RED else p.foreground
@@ -735,78 +732,106 @@ class EmnolyxImeService : InputMethodService() {
         renderClips = { query ->
             list.removeAllViews()
             visibleClips = allClips.filter { it.contains(query, ignoreCase = true) }
-
-            updateSelectionButtons()
+            updateButtons()
 
             if (visibleClips.isEmpty()) {
                 list.addView(panelNote(
-                    if (allClips.isEmpty()) "No saved clips yet." else "No matching clips found.", p
+                    if (allClips.isEmpty()) "No saved clips yet."
+                    else "No matching clips found.", p
                 ))
             } else {
-                visibleClips.forEach { value ->
-                    val row = LinearLayout(this).apply {
+                val colors = intArrayOf(
+                    Color.rgb(47, 91, 125), Color.rgb(91, 74, 130),
+                    Color.rgb(47, 112, 101), Color.rgb(137, 83, 75),
+                    Color.rgb(105, 91, 53), Color.rgb(58, 100, 119)
+                )
+
+                visibleClips.chunked(2).forEachIndexed { rowIndex, pair ->
+                    val cardRow = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
-                        setPadding(dp(5), dp(3), dp(5), dp(3))
-                        background = rounded(p.key, p.accent, 6)
                     }
 
-                    if (selectionMode) {
-                        val check = CheckBox(this).apply {
-                            isChecked = value in selectedClips
-                            buttonTintList = android.content.res.ColorStateList.valueOf(p.accent)
-                            setOnCheckedChangeListener { _, checked ->
-                                if (checked) selectedClips.add(value)
-                                else selectedClips.remove(value)
-                                updateSelectionButtons()
-                            }
+                    pair.forEachIndexed { columnIndex, value ->
+                        val selected = value in selectedClips
+                        val cardColor = colors[(rowIndex * 2 + columnIndex) % colors.size]
+
+                        val card = LinearLayout(this).apply {
+                            orientation = LinearLayout.VERTICAL
+                            gravity = Gravity.CENTER
+                            isClickable = true
+                            isFocusable = true
+                            setPadding(dp(7), dp(7), dp(7), dp(7))
+                            background = rounded(
+                                if (selected) p.accent else cardColor,
+                                if (selected) Color.WHITE else cardColor,
+                                10
+                            )
                         }
-                        row.addView(check, LinearLayout.LayoutParams(dp(42), dp(44)))
-                    }
 
-                    val preview = TextView(this).apply {
-                        text = value
-                        textSize = 13f
-                        setTextColor(p.foreground)
-                        setSingleLine(false)
-                        maxLines = Int.MAX_VALUE
-                        ellipsize = null
-                        gravity = Gravity.TOP or Gravity.START
-                        includeFontPadding = true
-                        setLineSpacing(dp(2).toFloat(), 1.0f)
-                        setPadding(dp(7), dp(8), dp(7), dp(8))
-                        minHeight = dp(44)
-                    }
+                        if (selected) {
+                            val mark = TextView(this).apply {
+                                text = "✓ SELECTED"
+                                textSize = 9f
+                                setTextColor(Color.WHITE)
+                                gravity = Gravity.CENTER
+                            }
+                            card.addView(mark, LinearLayout.LayoutParams(-1, dp(17)))
+                        }
 
-                    row.addView(preview, LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                    ))
+                        val previewText = value.trim().split(Regex("\\s+"))
+                            .take(3)
+                            .joinToString(" ") { word ->
+                                if (word.length > 10) word.take(10) + "…" else word
+                            }
 
-                    if (!selectionMode) {
-                        row.isClickable = true
-                        row.isFocusable = true
-                        row.setOnClickListener {
-                            val ic = currentInputConnection
-                            if (ic == null) {
-                                Toast.makeText(this, "No active text field.", Toast.LENGTH_SHORT).show()
+                        val preview = TextView(this).apply {
+                            text = previewText
+                            textSize = 12f
+                            setTextColor(Color.WHITE)
+                            gravity = Gravity.CENTER
+                            maxLines = 3
+                            ellipsize = TextUtils.TruncateAt.END
+                            setPadding(dp(2), dp(3), dp(2), dp(3))
+                        }
+                        card.addView(preview, LinearLayout.LayoutParams(-1, 0, 1f))
+
+                        card.setOnClickListener {
+                            if (selectionMode) {
+                                if (selected) selectedClips.remove(value)
+                                else selectedClips.add(value)
+                                renderClips(search.text.toString())
                             } else {
-                                ic.commitText(value, 1)
-                                allClips.remove(value)
-                                selectedClips.remove(value)
-                                val array = JSONArray()
-                                allClips.forEach { array.put(it) }
-                                prefs.edit().putString("saved_clips", array.toString()).apply()
-                                panel = "keys"
-                                refresh()
+                                val ic = currentInputConnection
+                                if (ic == null) {
+                                    Toast.makeText(
+                                        this, "No active text field.", Toast.LENGTH_SHORT
+                                    ).show()
+                                } else {
+                                    ic.commitText(value, 1)
+                                    panel = "keys"
+                                    refresh()
+                                }
                             }
                         }
+
+                        card.setOnLongClickListener {
+                            android.app.AlertDialog.Builder(this)
+                                .setMessage(value)
+                                .setPositiveButton("Close", null)
+                                .show()
+                            true
+                        }
+
+                        cardRow.addView(card, LinearLayout.LayoutParams(0, dp(82), 1f).apply {
+                            setMargins(dp(3), dp(3), dp(3), dp(3))
+                        })
                     }
 
-                    list.addView(row, LinearLayout.LayoutParams(
-                        -1, ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply {
-                        bottomMargin = dp(5)
-                    })
+                    if (pair.size == 1) {
+                        cardRow.addView(View(this), LinearLayout.LayoutParams(0, dp(82), 1f))
+                    }
+                    list.addView(cardRow, LinearLayout.LayoutParams(-1, dp(88)))
                 }
             }
         }
@@ -858,8 +883,8 @@ class EmnolyxImeService : InputMethodService() {
             panel = "keys"
             refresh()
         }
-        root.addView(back, LinearLayout.LayoutParams(-1, dp(38)).apply {
-            topMargin = dp(3)
+        root.addView(back, LinearLayout.LayoutParams(-1, dp(36)).apply {
+            topMargin = dp(2)
         })
     }
 
