@@ -14,7 +14,7 @@ android {
         applicationId = "online.emnolyx.keyboard"
         minSdk = 23
         targetSdk = 35
-        versionCode = 8
-        versionName = "3.3.0"
+        versionCode = 9
+        versionName = "3.4.0"
     }
 }

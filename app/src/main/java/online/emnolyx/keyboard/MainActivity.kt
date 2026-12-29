@@ -31,7 +31,12 @@ class MainActivity : Activity() {
         ThemeInfo("Emerald Green", "emerald", Color.rgb(48, 211, 112)),
         ThemeInfo("Sunset Orange", "sunset", Color.rgb(232, 104, 43)),
         ThemeInfo("Crystal Cyan", "crystal", Color.rgb(74, 215, 224)),
-        ThemeInfo("Rose Gold", "rose", Color.rgb(226, 153, 181))
+        ThemeInfo("Rose Gold", "rose", Color.rgb(226, 153, 181)),
+        ThemeInfo("Falling Hearts", "love_falling", Color.rgb(235, 65, 112)),
+        ThemeInfo("Rising Hearts", "love_rising", Color.rgb(255, 105, 160)),
+        ThemeInfo("Purple Glow", "love_purple", Color.rgb(160, 90, 220)),
+        ThemeInfo("Rose Romance", "love_rose", Color.rgb(240, 125, 165)),
+        ThemeInfo("Golden Love", "love_gold", Color.rgb(235, 180, 55))
     )
     private val languages = listOf(
         "English (UK)" to "en-GB", "Kinyarwanda" to "rw-RW", "Français" to "fr-FR", "Kiswahili" to "sw-KE"
@@ -78,29 +83,20 @@ class MainActivity : Activity() {
         }
 
         section(content, "KEYBOARD THEME", "Hitamo ibara rihita rihindura keys zose")
-        themes.chunked(5).forEach { rowThemes ->
-            val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-            rowThemes.forEach { theme ->
-                val selected = prefs.getString("theme", "gold") == theme.key
-                val swatch = TextView(this).apply {
-                    text = if (selected) "✓" else ""
-                    textSize = 17f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(if (theme.key == "light" || theme.key == "gold" || theme.key == "crystal") Color.BLACK else Color.WHITE)
-                    background = rounded(theme.color, if (selected) Color.WHITE else Color.rgb(66, 72, 87), 7)
-                    isClickable = true; isFocusable = true
-                    contentDescription = theme.name
-                    setOnClickListener { prefs.edit().putString("theme", theme.key).apply(); buildScreen() }
-                }
-                line.addView(swatch, LinearLayout.LayoutParams(0, dp(39), 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) })
-            }
-            if (rowThemes.size < 5) repeat(5 - rowThemes.size) { line.addView(View(this), LinearLayout.LayoutParams(0, dp(39), 1f)) }
-            content.addView(line)
-            val names = TextView(this).apply {
-                text = rowThemes.joinToString("     ") { it.name }
-                textSize = 8f; setTextColor(Color.rgb(164, 173, 190)); gravity = Gravity.CENTER
-            }
-            content.addView(names)
+        val themeButton = TextView(this).apply {
+            text = "🎨  Choose Keyboard Theme     ▾"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(Color.rgb(42, 49, 64), Color.rgb(105, 120, 145), 9)
+            setPadding(dp(10), dp(13), dp(10), dp(13))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showThemePicker() }
         }
+        content.addView(themeButton, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(10)
+        })
 
         section(content, "KEYBOARD SIZE", "Hindura uburebure n'ubugari bwa keyboard")
         addSlider(content, "Keyboard height", 240, 370, prefs.getInt("keyboard_height_dp", 286), "dp") { value ->
@@ -111,7 +107,7 @@ class MainActivity : Activity() {
         }
 
         section(content, "KEY FONT SIZE", "Kongera cyangwa ugabanye inyuguti ziri kuri keys")
-        addSlider(content, "Letter size", 14, 28, prefs.getInt("key_font_size_sp", 20), "sp") { value ->
+        addSlider(content, "Letter size", 10, 25, prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25), "sp") { value ->
             prefs.edit().putInt("key_font_size_sp", value).apply(); updateStatus()
         }
 
@@ -134,6 +130,7 @@ class MainActivity : Activity() {
         section(content, "TYPING PREFERENCES", "Igenzure uko keyboard yitwara")
         addSwitch(content, "Key vibration", "Vibration ntoya iyo ukanze key", "haptics", true)
         addSwitch(content, "Auto-capitalization", "Inyuguti nkuru nyuma y'interuro", "auto_caps", true)
+        addSwitch(content, "Love animations", "Animations zigaragara muri Love themes gusa", "love_animations", true)
 
         content.addView(TextView(this).apply {
             text = "VOICE TYPING uses Android Speech Recognition; availability and language support depend on the speech service installed on your phone. TRANSLATE opens an online translation page. Typing and keyboard preferences are handled locally."
@@ -172,6 +169,22 @@ class MainActivity : Activity() {
         row.addView(TextView(this).apply { text = "›"; textSize = 23f; setTextColor(Color.rgb(255, 203, 57)) })
         parent.addView(row, LinearLayout.LayoutParams(-1, dp(58)))
         parent.addView(View(this).apply { setBackgroundColor(Color.rgb(39, 44, 56)) }, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+
+    private fun showThemePicker() {
+        val names = themes.map { it.name }.toTypedArray()
+        val selected = prefs.getString("theme", "gold")
+        val selectedIndex = themes.indexOfFirst { it.key == selected }.coerceAtLeast(0)
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Choose Keyboard Theme")
+            .setSingleChoiceItems(names, selectedIndex) { dialog, which ->
+                prefs.edit().putString("theme", themes[which].key).apply()
+                dialog.dismiss()
+                buildScreen()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun addSlider(parent: LinearLayout, label: String, min: Int, max: Int, initial: Int, unit: String, onChange: (Int) -> Unit) {
@@ -267,7 +280,7 @@ class MainActivity : Activity() {
         val theme = themes.firstOrNull { it.key == prefs.getString("theme", "gold") }?.name ?: "Royal Gold"
         val height = prefs.getInt("keyboard_height_dp", 286)
         val width = prefs.getInt("keyboard_width_percent", 100)
-        val font = prefs.getInt("key_font_size_sp", 20)
+        val font = prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25)
         status.text = "$theme   •   ${height}dp high   •   $width% width   •   ${font}sp keys\nChanges apply when keyboard is reopened."
     }
 

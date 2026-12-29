@@ -31,9 +31,11 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.LinearLayout
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
 
 class EmnolyxImeService : InputMethodService() {
     private val prefs by lazy { getSharedPreferences("keyboard_prefs", Context.MODE_PRIVATE) }
@@ -41,6 +43,7 @@ class EmnolyxImeService : InputMethodService() {
     private var symbols = false
     private var symbolPage = 0
     private var panel = "keys"
+    private var emojiCategory = 0
     private var fontStyle = "normal"
     private var speechRecognizer: SpeechRecognizer? = null
     private val deleteHandler = Handler(Looper.getMainLooper())
@@ -72,7 +75,12 @@ class EmnolyxImeService : InputMethodService() {
         "emerald" to Palette(Color.rgb(2, 15, 8), Color.rgb(4, 25, 13), Color.rgb(48, 211, 112), Color.rgb(115, 255, 172), Color.WHITE, Color.rgb(18, 137, 69)),
         "sunset" to Palette(Color.rgb(22, 8, 2), Color.WHITE, Color.rgb(232, 104, 43), Color.rgb(255, 177, 92), Color.rgb(255, 243, 232), Color.rgb(157, 58, 19)),
         "crystal" to Palette(Color.rgb(2, 15, 20), Color.rgb(4, 22, 26), Color.rgb(74, 215, 224), Color.rgb(139, 248, 255), Color.WHITE, Color.rgb(20, 126, 142)),
-        "rose" to Palette(Color.rgb(19, 7, 13), Color.rgb(28, 13, 20), Color.rgb(226, 153, 181), Color.rgb(255, 204, 220), Color.WHITE, Color.rgb(167, 82, 116))
+        "rose" to Palette(Color.rgb(19, 7, 13), Color.rgb(28, 13, 20), Color.rgb(226, 153, 181), Color.rgb(255, 204, 220), Color.WHITE, Color.rgb(167, 82, 116)),
+        "love_falling" to Palette(Color.rgb(24, 3, 12), Color.WHITE, Color.rgb(220, 48, 100), Color.rgb(255, 105, 145), Color.rgb(255, 235, 243), Color.rgb(125, 20, 58)),
+        "love_rising" to Palette(Color.rgb(30, 4, 18), Color.WHITE, Color.rgb(245, 75, 135), Color.rgb(255, 150, 190), Color.WHITE, Color.rgb(150, 30, 80)),
+        "love_purple" to Palette(Color.rgb(15, 5, 30), Color.WHITE, Color.rgb(125, 65, 190), Color.rgb(205, 145, 255), Color.WHITE, Color.rgb(75, 30, 125)),
+        "love_rose" to Palette(Color.rgb(30, 8, 18), Color.WHITE, Color.rgb(225, 105, 150), Color.rgb(255, 180, 205), Color.WHITE, Color.rgb(145, 45, 90)),
+        "love_gold" to Palette(Color.rgb(25, 15, 3), Color.WHITE, Color.rgb(205, 145, 35), Color.rgb(255, 210, 95), Color.WHITE, Color.rgb(125, 80, 15))
     )
 
     private val fontStyles = listOf(
@@ -119,12 +127,24 @@ class EmnolyxImeService : InputMethodService() {
         super.onDestroy()
     }
 
+    private fun selectedLoveTheme(): String {
+        val selected = prefs.getString("theme", "gold") ?: "gold"
+        return selected.takeIf {
+            it in setOf("love_falling", "love_rising", "love_purple", "love_rose", "love_gold")
+        } ?: ""
+    }
+
+    private fun isLoveAnimationEnabled(): Boolean {
+        return selectedLoveTheme().isNotEmpty() && prefs.getBoolean("love_animations", true)
+    }
+
     private fun buildKeyboard(): View {
         val p = themes[prefs.getString("theme", "gold")] ?: themes.getValue("gold")
         val height = prefs.getInt("keyboard_height_dp", 286).coerceIn(240, 370)
         val widthPercent = prefs.getInt("keyboard_width_percent", 100).coerceIn(80, 100)
         val screenWidthDp = (resources.displayMetrics.widthPixels / resources.displayMetrics.density).toInt()
         val sideInset = ((screenWidthDp * (100 - widthPercent)) / 200).coerceAtLeast(0)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -133,13 +153,41 @@ class EmnolyxImeService : InputMethodService() {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(height))
             minimumHeight = dp(height)
         }
+
         buildToolbar(root, p)
-        when (panel) {
-            "fonts" -> buildFontPanel(root, p, height)
-            "emoji" -> buildEmojiPanel(root, p, height)
-            "more" -> buildMorePanel(root, p, height)
-            else -> buildKeys(root, p, height)
+
+        if (isLoveAnimationEnabled()) {
+            val stage = FrameLayout(this)
+            root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
+
+            stage.addView(
+                LoveAnimationView(this, selectedLoveTheme()),
+                FrameLayout.LayoutParams(-1, -1)
+            )
+
+            val content = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.TRANSPARENT)
+            }
+            stage.addView(content, FrameLayout.LayoutParams(-1, -1))
+
+            when (panel) {
+                "fonts" -> buildFontPanel(content, p, height)
+                "emoji" -> buildEmojiPanel(content, p, height)
+                "clipboard" -> buildClipboardPanel(content, p, height)
+                "more" -> buildMorePanel(content, p, height)
+                else -> buildKeys(content, p, height)
+            }
+        } else {
+            when (panel) {
+                "fonts" -> buildFontPanel(root, p, height)
+                "emoji" -> buildEmojiPanel(root, p, height)
+                "clipboard" -> buildClipboardPanel(root, p, height)
+                "more" -> buildMorePanel(root, p, height)
+                else -> buildKeys(root, p, height)
+            }
         }
+
         return root
     }
 
@@ -161,7 +209,7 @@ class EmnolyxImeService : InputMethodService() {
                 setOnClickListener {
                     when (kind) {
                         "emoji" -> togglePanel("emoji")
-                        "clipboard" -> pasteClipboard()
+                        "clipboard" -> togglePanel("clipboard")
                         "keyboard" -> { symbols = false; panel = "keys"; refresh() }
                         "fonts" -> togglePanel("fonts")
                         "voice" -> startVoiceInput()
@@ -179,7 +227,7 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     private fun buildKeys(root: LinearLayout, p: Palette, keyboardHeight: Int) {
-        val keyFont = prefs.getInt("key_font_size_sp", 20).coerceIn(14, 28).toFloat()
+        val keyFont = prefs.getInt("key_font_size_sp", 18).coerceIn(10, 25).toFloat()
         val rowsAfterNumbers = if (symbols) 3 else 4
         val rowHeight = ((keyboardHeight - 43 - 1 - 12) / (rowsAfterNumbers + 1)).coerceIn(34, 62)
 
@@ -207,7 +255,7 @@ class EmnolyxImeService : InputMethodService() {
         val line = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(if (isLoveAnimationEnabled()) Color.TRANSPARENT else Color.BLACK)
             if (rowType == "middle") {
                 setPadding(dp(18), 0, dp(18), 0)
             }
@@ -310,41 +358,240 @@ class EmnolyxImeService : InputMethodService() {
     }
 
     private fun buildEmojiPanel(root: LinearLayout, p: Palette, keyboardHeight: Int) {
-        root.addView(panelHeading("EMOJI  •  kanda emoji uyishyire mu butumwa", p))
-        val groups = listOf(
-            "😀 😃 😄 😁 😆 😅 😂 🙂 😉 😊 🥰 😍 😘 😗 😙 😚",
-            "😋 😛 😜 🤪 🤗 🥳 😎 🤩 🥺 😭 😢 😡 🤔 🙄 😴 🤤",
-            "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝",
-            "🌹 🌷 🌸 🌺 🌻 🌼 💐 ✨ ⭐ 🌙 ☀️ 🌈 🔥 🎉 🎁 🎂",
-            "👍 👎 👏 🙌 🤝 🙏 💪 👌 ✌️ 🤞 🫶 👋 🤗 💃 🕺 🙋",
-            "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐸 🐵 🐔 🐧",
-            "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥑 🍕 🍔",
-            "⚽ 🏀 🏈 ⚾ 🎾 🏐 🎮 🎧 📱 💻 🚗 ✈️ 🚀 🏆 💎 ☕"
+        root.addView(panelHeading("EMOJI  •  hitamo icyiciro, ukande emoji", p))
+
+        val categories = listOf(
+            "😄" to listOf(
+                "😀 😃 😄 😁 😆 😅 😂 🙂 🙃 😉 😊 😇 🥰 😍 😘 😗 😙 😚",
+                "😋 😛 😜 🤪 🤗 🥳 😎 🤩 🥺 😭 😢 😡 🤔 🙄 😴 🤤",
+                "👍 👎 👏 🙌 🤝 🙏 💪 👌 ✌️ 🤞 🫶 👋 💃 🕺 🙋"
+            ),
+            "❤️" to listOf(
+                "❤️ 🧡 💛 💚 💙 💜 🤎 🖤 🤍 💕 💞 💓 💗 💖 💘 💝",
+                "💟 ❣️ 💔 ❤️‍🔥 ❤️‍🩹 💑 💏 💋 🥰 😍 😘"
+            ),
+            "🌷" to listOf(
+                "🌹 🌷 🌸 🌺 🌻 🌼 💐 🪷 🪻 🌱 🌿 🍀 🌳 🌴",
+                "✨ ⭐ 🌟 💫 🌙 ☀️ 🌈 🔥 🌊 ☁️ ❄️ 🌧️"
+            ),
+            "🎁" to listOf(
+                "🎁 🎂 🎉 🎊 🎈 🎀 🧸 🏆 💎 💍 🎵 🎶",
+                "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐸 🐵 🐔 🐧",
+                "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥑 🍕 🍔"
+            ),
+            "💻" to listOf(
+                "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏓 🏸 🥇 🏅 🎮 🎧",
+                "📱 💻 🖥️ ⌨️ 🖱️ 📷 📸 🚗 ✈️ 🚀 🚲 🚌",
+                "☕ 🍵 📚 ✏️ 📝 📦 🔑 🔒 🏠 🌍 ❤️"
+            )
         )
-        val labels = listOf("FACES & FEELINGS", "MORE FACES", "HEARTS", "NATURE & LOVE", "PEOPLE & HANDS", "ANIMALS", "FOOD", "ACTIVITIES & OBJECTS")
-        val scroll = ScrollView(this).apply { isVerticalScrollBarEnabled = true; overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS }
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(2), 0, dp(2), dp(2)) }
-        groups.forEachIndexed { groupIndex, group ->
-            content.addView(TextView(this).apply {
-                text = labels[groupIndex]; textSize = 9f; typeface = Typeface.DEFAULT_BOLD
-                setTextColor(p.accent); setPadding(dp(5), dp(6), dp(5), dp(2)); letterSpacing = .08f
-            })
+
+        if (emojiCategory !in categories.indices) emojiCategory = 0
+
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        categories.forEachIndexed { index, category ->
+            val selected = emojiCategory == index
+            val tab = TextView(this).apply {
+                text = category.first
+                textSize = 25f
+                gravity = Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                background = rounded(
+                    if (selected) p.accent else p.key,
+                    p.accent,
+                    9
+                )
+                setOnClickListener {
+                    emojiCategory = index
+                    refresh()
+                }
+            }
+            tabs.addView(
+                tab,
+                LinearLayout.LayoutParams(0, dp(43), 1f).apply {
+                    setMargins(dp(3), dp(2), dp(3), dp(4))
+                }
+            )
+        }
+        root.addView(tabs, LinearLayout.LayoutParams(-1, dp(48)))
+
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = true
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(2), 0, dp(2), dp(2))
+        }
+
+        categories[emojiCategory].second.forEach { group ->
             group.split(" ").chunked(8).forEach { emojis ->
-                val line = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+                val line = LinearLayout(this).apply {
+                    gravity = Gravity.CENTER
+                    orientation = LinearLayout.HORIZONTAL
+                }
                 emojis.forEach { emoji ->
                     val cell = TextView(this).apply {
-                        text = emoji; textSize = 25f; gravity = Gravity.CENTER
-                        includeFontPadding = true; isClickable = true; isFocusable = true
-                        setOnClickListener { currentInputConnection?.commitText(emoji, 1); if (prefs.getBoolean("haptics", true)) vibrate() }
+                        text = emoji
+                        textSize = 25f
+                        gravity = Gravity.CENTER
+                        includeFontPadding = true
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener {
+                            currentInputConnection?.commitText(emoji, 1)
+                            if (prefs.getBoolean("haptics", true)) vibrate()
+                        }
                     }
-                    line.addView(cell, LinearLayout.LayoutParams(0, dp(39), 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
+                    line.addView(
+                        cell,
+                        LinearLayout.LayoutParams(0, dp(39), 1f).apply {
+                            setMargins(dp(1), dp(1), dp(1), dp(1))
+                        }
+                    )
                 }
-                while (line.childCount < 8) line.addView(View(this), LinearLayout.LayoutParams(0, dp(39), 1f))
+                while (line.childCount < 8) {
+                    line.addView(View(this), LinearLayout.LayoutParams(0, dp(39), 1f))
+                }
                 content.addView(line)
             }
         }
+
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+    }
+
+    private fun getSavedClips(): MutableList<String> {
+        val raw = prefs.getString("saved_clips", "[]") ?: "[]"
+        return try {
+            val array = JSONArray(raw)
+            MutableList(array.length()) { i -> array.getString(i) }
+        } catch (_: Exception) {
+            mutableListOf()
+        }
+    }
+
+    private fun saveClip(value: String): Boolean {
+        val clean = value.trim()
+        if (clean.isEmpty()) return false
+
+        val clips = getSavedClips()
+        clips.remove(clean)
+        clips.add(0, clean)
+
+        val array = JSONArray()
+        clips.take(30).forEach { array.put(it) }
+        prefs.edit().putString("saved_clips", array.toString()).apply()
+        return true
+    }
+
+    private fun buildClipboardPanel(root: LinearLayout, p: Palette, keyboardHeight: Int) {
+        root.addView(panelHeading("CLIPBOARD HISTORY", p))
+
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        addMoreTool(actions, "clipboard", "Save selected", p) {
+            val selected = currentInputConnection?.getSelectedText(0)?.toString()
+            if (selected.isNullOrBlank()) {
+                Toast.makeText(this, "Select text first, then tap Save selected.", Toast.LENGTH_SHORT).show()
+            } else {
+                saveClip(selected)
+                Toast.makeText(this, "Text saved.", Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+
+        addMoreTool(actions, "keyboard", "Save clipboard", p) {
+            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+            val clip = clipboard.primaryClip
+            val value = if (clip != null && clip.itemCount > 0) {
+                clip.getItemAt(0).coerceToText(this)?.toString()
+            } else null
+
+            if (value.isNullOrBlank()) {
+                Toast.makeText(this, "Clipboard is empty.", Toast.LENGTH_SHORT).show()
+            } else {
+                saveClip(value)
+                Toast.makeText(this, "Clipboard saved.", Toast.LENGTH_SHORT).show()
+                refresh()
+            }
+        }
+
+        root.addView(actions, LinearLayout.LayoutParams(-1, dp(57)))
+
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+        }
+
+        val clips = getSavedClips()
+        if (clips.isEmpty()) {
+            list.addView(panelNote("No saved clips yet. Select text or save your clipboard.", p))
+        } else {
+            clips.forEachIndexed { index, value ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(3), dp(2), dp(3), dp(2))
+                }
+
+                val preview = TextView(this).apply {
+                    text = value.replace("\n", " ")
+                    textSize = 12f
+                    setTextColor(p.foreground)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(5), 0, dp(5), 0)
+                }
+                row.addView(preview, LinearLayout.LayoutParams(0, dp(44), 1f))
+
+                val paste = makePanelButton("Paste", p) {
+                    currentInputConnection?.commitText(value, 1)
+                    panel = "keys"
+                    refresh()
+                }
+                row.addView(paste, LinearLayout.LayoutParams(dp(52), dp(36)).apply {
+                    setMargins(dp(2), 0, dp(2), 0)
+                })
+
+                val delete = makePanelButton("Delete", p) {
+                    val updated = getSavedClips()
+                    if (index in updated.indices) {
+                        updated.removeAt(index)
+                        val array = JSONArray()
+                        updated.forEach { array.put(it) }
+                        prefs.edit().putString("saved_clips", array.toString()).apply()
+                    }
+                    refresh()
+                }
+                row.addView(delete, LinearLayout.LayoutParams(dp(58), dp(36)).apply {
+                    setMargins(dp(2), 0, dp(2), 0)
+                })
+
+                list.addView(row, LinearLayout.LayoutParams(-1, dp(49)))
+            }
+        }
+
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val back = makePanelButton("Back to keyboard", p) {
+            panel = "keys"
+            refresh()
+        }
+        root.addView(back, LinearLayout.LayoutParams(-1, dp(38)).apply {
+            topMargin = dp(3)
+        })
     }
 
     private fun buildMorePanel(root: LinearLayout, p: Palette, keyboardHeight: Int) {
@@ -613,6 +860,97 @@ class EmnolyxImeService : InputMethodService() {
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun darken(color: Int): Int = Color.rgb((Color.red(color) * .72).toInt(), (Color.green(color) * .72).toInt(), (Color.blue(color) * .72).toInt())
+
+
+    private inner class LoveAnimationView(
+        context: Context,
+        private val themeKey: String
+    ) : View(context) {
+
+        private val particlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val heartPath = Path()
+        private var attached = false
+        private val startedAt = System.currentTimeMillis()
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            attached = true
+            invalidate()
+        }
+
+        override fun onDetachedFromWindow() {
+            attached = false
+            super.onDetachedFromWindow()
+        }
+
+        private fun drawHeart(canvas: Canvas, x: Float, y: Float, size: Float, color: Int) {
+            heartPath.reset()
+            heartPath.moveTo(0f, size * 0.35f)
+            heartPath.cubicTo(-size * 0.9f, -size * 0.25f, -size * 0.55f, -size * 0.9f, 0f, -size * 0.42f)
+            heartPath.cubicTo(size * 0.55f, -size * 0.9f, size * 0.9f, -size * 0.25f, 0f, size * 0.35f)
+
+            particlePaint.color = color
+            particlePaint.style = Paint.Style.FILL
+            canvas.save()
+            canvas.translate(x, y)
+            canvas.drawPath(heartPath, particlePaint)
+            canvas.restore()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+
+            val elapsed = (System.currentTimeMillis() - startedAt) / 1000f
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (w <= 0f || h <= 0f) return
+
+            val primary = when (themeKey) {
+                "love_falling" -> Color.rgb(255, 105, 145)
+                "love_rising" -> Color.rgb(255, 145, 190)
+                "love_purple" -> Color.rgb(190, 125, 255)
+                "love_rose" -> Color.rgb(255, 155, 190)
+                else -> Color.rgb(255, 205, 95)
+            }
+
+            val secondary = when (themeKey) {
+                "love_purple" -> Color.rgb(135, 85, 220)
+                "love_gold" -> Color.rgb(220, 160, 55)
+                else -> Color.rgb(255, 190, 210)
+            }
+
+            for (i in 0 until 13) {
+                val seed = i * 0.618f
+                val x = ((seed * 1.73f + .13f) % 1f) * w
+                val speed = .035f + (i % 4) * .012f
+                val phase = (seed * .91f) % 1f
+                val direction = if (themeKey == "love_falling") 1f else -1f
+                val progress = ((phase + elapsed * speed) % 1f)
+                val y = if (direction > 0f) progress * h else (1f - progress) * h
+                val sway = kotlin.math.sin((elapsed * 1.1f + i.toFloat()).toDouble()).toFloat() * dp(5)
+                val size = dp(3 + (i % 3)).toFloat()
+                val alpha = (105 + 90 * (0.5f + 0.5f * kotlin.math.sin((elapsed * 1.5f + i).toDouble()).toFloat())).toInt().coerceIn(45, 195)
+                val color = Color.argb(alpha, Color.red(primary), Color.green(primary), Color.blue(primary))
+
+                if (themeKey == "love_purple") {
+                    particlePaint.color = Color.argb(alpha, Color.red(secondary), Color.green(secondary), Color.blue(secondary))
+                    particlePaint.style = Paint.Style.FILL
+                    canvas.drawCircle(x + sway, y, size * 1.25f, particlePaint)
+                    particlePaint.color = Color.argb(alpha / 3, 210, 165, 255)
+                    canvas.drawCircle(x + sway, y, size * 2.2f, particlePaint)
+                } else if (themeKey == "love_rose") {
+                    particlePaint.color = color
+                    particlePaint.style = Paint.Style.FILL
+                    canvas.drawCircle(x + sway, y, size * .65f, particlePaint)
+                    canvas.drawCircle(x - sway, y + dp(9), size * .4f, particlePaint)
+                } else {
+                    drawHeart(canvas, x + sway, y, size, color)
+                }
+            }
+
+            if (attached) postInvalidateDelayed(90L)
+        }
+    }
 
     private inner class ToolbarIconView(context: Context, private val kind: String, private val color: Int) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = this@ToolbarIconView.color; style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
