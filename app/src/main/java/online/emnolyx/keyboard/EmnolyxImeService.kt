@@ -269,8 +269,8 @@ class EmnolyxImeService : InputMethodService() {
                 ",", "." -> .72f
                 else -> 1f
             }
-            line.addView(keyView, LinearLayout.LayoutParams(0, dp(height - 4), weight).apply {
-                setMargins(dp(2), dp(3), dp(2), dp(3))
+            line.addView(keyView, LinearLayout.LayoutParams(0, dp(height - 6), weight).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
             })
         }
         parent.addView(line, LinearLayout.LayoutParams(-1, dp(height)))
