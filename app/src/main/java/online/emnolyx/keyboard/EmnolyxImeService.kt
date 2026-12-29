@@ -326,7 +326,7 @@ class EmnolyxImeService : InputMethodService() {
                 val previewText = TextView(this).apply {
                     text = clipboardPreview
                     textSize = 12f
-                    setTextColor(p.foreground)
+                    setTextColor(p.accent)
                     gravity = Gravity.CENTER
                     setSingleLine(true)
                     ellipsize = TextUtils.TruncateAt.END
@@ -496,6 +496,7 @@ class EmnolyxImeService : InputMethodService() {
                 }
                 if (key == "⇧" || key == "↵") {
                     setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 100f)
+                    translationY = -dp(4)
                 }
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
