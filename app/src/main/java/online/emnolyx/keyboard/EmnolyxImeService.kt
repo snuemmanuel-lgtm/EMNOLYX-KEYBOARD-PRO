@@ -500,7 +500,7 @@ class EmnolyxImeService : InputMethodService() {
                 override fun onDraw(canvas: android.graphics.Canvas) {
                     if (key == "⇧" || key == "↵") {
                         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                            color = Color.BLACK
+                            color = if (key == "⇧") p.accent else Color.BLACK
                             style = android.graphics.Paint.Style.STROKE
                             strokeWidth = dp(7).toFloat() / 0.6f
                             strokeCap = android.graphics.Paint.Cap.ROUND
@@ -551,7 +551,11 @@ class EmnolyxImeService : InputMethodService() {
                 val keyColor = if (isHeartTheme || hasPhotoBackground) {
                     Color.argb(145, Color.red(color), Color.green(color), Color.blue(color))
                 } else color
-                background = rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
+                background = when (key) {
+                    "⇧" -> rounded(Color.BLACK, p.accent, 5)
+                    "↵" -> rounded(Color.WHITE, Color.rgb(215, 218, 224), 5)
+                    else -> rounded(keyColor, if (isSpecial) Color.rgb(215, 218, 224) else p.accent, 5)
+                }
                 setPadding(dp(1), 0, dp(1), 0)
                 isClickable = true
                 isFocusable = true
