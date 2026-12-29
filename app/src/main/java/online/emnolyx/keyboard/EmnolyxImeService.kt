@@ -421,7 +421,10 @@ class EmnolyxImeService : InputMethodService() {
 
             toolbar.addView(
                 item,
-                LinearLayout.LayoutParams(0, dp(43), 1f)
+                LinearLayout.LayoutParams(
+                    0, dp(43),
+                    if (kind == "clipboard" && !clipboardPreview.isNullOrBlank()) 2.5f else 1f
+                )
             )
         }
 
@@ -492,7 +495,7 @@ class EmnolyxImeService : InputMethodService() {
                     else -> fontSize
                 }
                 if (key == "⇧" || key == "↵") {
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 35f)
+                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 100f)
                 }
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
