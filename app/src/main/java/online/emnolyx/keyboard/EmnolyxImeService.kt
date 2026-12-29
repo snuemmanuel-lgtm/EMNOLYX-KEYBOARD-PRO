@@ -496,8 +496,35 @@ class EmnolyxImeService : InputMethodService() {
                 "space" -> languageLabel(prefs.getString("keyboard_language", "en-GB") ?: "en-GB")
                 else -> key
             }
-            val keyView = TextView(this).apply {
+            val keyView = object : TextView(this) {
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    if (key == "⇧" || key == "↵") {
+                        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                            color = Color.BLACK
+                            style = android.graphics.Paint.Style.STROKE
+                            strokeWidth = dp(7).toFloat()
+                            strokeCap = android.graphics.Paint.Cap.ROUND
+                            strokeJoin = android.graphics.Paint.Join.ROUND
+                        }
+                        val w = width.toFloat()
+                        val h = height.toFloat()
+                        if (key == "⇧") {
+                            canvas.drawLine(w * 0.5f, h * 0.25f, w * 0.5f, h * 0.75f, paint)
+                            canvas.drawLine(w * 0.25f, h * 0.49f, w * 0.5f, h * 0.25f, paint)
+                            canvas.drawLine(w * 0.75f, h * 0.49f, w * 0.5f, h * 0.25f, paint)
+                        } else {
+                            canvas.drawLine(w * 0.72f, h * 0.22f, w * 0.72f, h * 0.68f, paint)
+                            canvas.drawLine(w * 0.72f, h * 0.68f, w * 0.25f, h * 0.68f, paint)
+                            canvas.drawLine(w * 0.43f, h * 0.47f, w * 0.25f, h * 0.68f, paint)
+                            canvas.drawLine(w * 0.25f, h * 0.68f, w * 0.43f, h * 0.88f, paint)
+                        }
+                    } else {
+                        super.onDraw(canvas)
+                    }
+                }
+            }.apply {
                 text = when {
+                    key == "⇧" || key == "↵" -> ""
                     key.length == 1 && key[0].isLetter() && shift -> key.uppercase()
                     else -> label
                 }
@@ -506,12 +533,9 @@ class EmnolyxImeService : InputMethodService() {
                     "?123", "ABC", "⌫" -> (fontSize - 4f).coerceAtLeast(10f)
                     else -> fontSize
                 }
-                if (key == "⇧" || key == "↵") {
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 100f)
-                }
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                includeFontPadding = key == "⇧" || key == "↵"
+                includeFontPadding = false
                 setTextColor(if (isSpecial) Color.BLACK else p.foreground)
                 val color = when {
                     isNumber -> p.number
