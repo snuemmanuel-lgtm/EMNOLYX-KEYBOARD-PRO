@@ -23,6 +23,7 @@ import android.os.Vibrator
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -207,6 +208,9 @@ class EmnolyxImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundColor(Color.BLACK)
+            if (rowType == "middle") {
+                setPadding(dp(18), 0, dp(18), 0)
+            }
         }
         keys.forEach { key ->
             val isBottomAction = key in listOf("?123", "ABC", "⇧", "⌫", "↵", ",", ".")
@@ -265,7 +269,8 @@ class EmnolyxImeService : InputMethodService() {
             }
             val weight = when (key) {
                 "space" -> 4.1f
-                "?123", "ABC", "⇧", "⌫", "↵" -> 1.25f
+                "⇧", "⌫", "↵" -> 1.55f
+                "?123", "ABC" -> 1.25f
                 ",", "." -> .72f
                 else -> 1f
             }
@@ -410,9 +415,25 @@ class EmnolyxImeService : InputMethodService() {
         when (key) {
             "⌫" -> deleteOneCharacter()
             "↵" -> {
-                val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
-                if (action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) ic.performEditorAction(action)
-                else ic.commitText("\n", 1)
+                val editor = currentInputEditorInfo
+                val inputType = editor?.inputType ?: InputType.TYPE_NULL
+                val imeOptions = editor?.imeOptions ?: 0
+                val isMultiline = (inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
+                val allowsNewLine =
+                    (imeOptions and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+
+                if (isMultiline || allowsNewLine) {
+                    ic.commitText("\n", 1)
+                } else {
+                    val action = imeOptions and EditorInfo.IME_MASK_ACTION
+
+                    if (action != EditorInfo.IME_ACTION_NONE &&
+                        action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                        ic.performEditorAction(action)
+                    } else {
+                        ic.commitText("\n", 1)
+                    }
+                }
             }
             "space" -> ic.commitText(" ", 1)
             "⇧" -> { shift = !shift; refresh() }
