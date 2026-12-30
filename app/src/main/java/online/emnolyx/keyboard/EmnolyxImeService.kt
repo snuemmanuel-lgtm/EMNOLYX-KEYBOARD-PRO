@@ -244,15 +244,74 @@ class EmnolyxImeService : InputMethodService() {
 
         buildToolbar(root, p)
 
+        val brandLabel = android.text.SpannableString("EMNOLYX  KEYBOARD PRO").apply {
+            setSpan(
+                android.text.style.ForegroundColorSpan(Color.rgb(255, 195, 0)),
+                0, 7,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
+                android.text.style.ForegroundColorSpan(Color.rgb(235, 238, 245)),
+                9, length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+            setSpan(
+                android.text.style.StyleSpan(Typeface.BOLD_ITALIC),
+                0, length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+
+        val brand = TextView(this).apply {
+            text = brandLabel
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD_ITALIC)
+            letterSpacing = 0.03f
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setShadowLayer(dp(3).toFloat(), 0f, 0f, Color.rgb(255, 190, 0))
+            setBackgroundColor(Color.TRANSPARENT)
+        }
+        val brandStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), 0, dp(10), 0)
+        }
+
+        val goldLine = Color.rgb(255, 195, 0)
+        val leftLine = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.TRANSPARENT, goldLine)
+            )
+        }
+        val rightLine = View(this).apply {
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(goldLine, Color.TRANSPARENT)
+            )
+        }
+
+        brandStrip.addView(leftLine, LinearLayout.LayoutParams(0, dp(1), 1f))
+        brandStrip.addView(
+            brand,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                -1
+            )
+        )
+        brandStrip.addView(rightLine, LinearLayout.LayoutParams(0, dp(1), 1f))
+        root.addView(brandStrip, LinearLayout.LayoutParams(-1, dp(20)))
+
         if (isLoveAnimationEnabled() || isHeartTheme || hasPhotoBackground) {
             val stage = FrameLayout(this)
-            root.addView(stage, LinearLayout.LayoutParams(-1, dp(height - 51)))
+            root.addView(stage, LinearLayout.LayoutParams(-1, dp(height - 71)))
 
             if (hasPhotoBackground) {
                 val bitmap = loadKeyboardBackground(
                     backgroundUri!!,
                     resources.displayMetrics.widthPixels,
-                    dp(height - 51)
+                    dp(height - 71)
                 )
                 if (bitmap != null) {
                     stage.addView(
@@ -452,7 +511,7 @@ class EmnolyxImeService : InputMethodService() {
     private fun buildKeys(root: LinearLayout, p: Palette, keyboardHeight: Int) {
         val keyFont = prefs.getInt("key_font_size_sp", 25).coerceIn(10, 30).toFloat()
         val rowsAfterNumbers = if (symbols) 3 else 4
-        val rowHeight = ((keyboardHeight - 43 - 1 - 12) / (rowsAfterNumbers + 1)).coerceIn(34, 62)
+        val rowHeight = ((keyboardHeight - 43 - 1 - 12 - 20) / (rowsAfterNumbers + 1)).coerceIn(34, 62)
 
         addKeyRow(root, (1..9).map { it.toString() } + "0", p, rowHeight, keyFont - 1f, "number")
 
