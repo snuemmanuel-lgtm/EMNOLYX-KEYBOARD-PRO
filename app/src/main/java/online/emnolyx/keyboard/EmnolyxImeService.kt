@@ -16,7 +16,9 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.SoundPool
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -66,6 +68,10 @@ class EmnolyxImeService : InputMethodService() {
         }
     private var speechRecognizer: SpeechRecognizer? = null
     private var keyTextToSpeech: TextToSpeech? = null
+    private var speechLanguageTag: String? = null
+    private var keySoundPool: SoundPool? = null
+    private var keyClickSoundId = 0
+    private var keyClickSoundLoaded = false
     private val deleteHandler = Handler(Looper.getMainLooper())
     private var isDeleting = false
     private val deleteRunnable = object : Runnable {
@@ -133,9 +139,30 @@ class EmnolyxImeService : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
+
+        val soundAttributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        keySoundPool = SoundPool.Builder()
+            .setMaxStreams(8)
+            .setAudioAttributes(soundAttributes)
+            .build()
+
+        keySoundPool?.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0 && sampleId == keyClickSoundId) {
+                keyClickSoundLoaded = true
+            }
+        }
+
+        keyClickSoundId = keySoundPool?.load(this, R.raw.keyboard_click, 1) ?: 0
+
         keyTextToSpeech = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                keyTextToSpeech?.language = Locale.getDefault()
+                val tag = prefs.getString("keyboard_language", "en-GB") ?: "en-GB"
+                keyTextToSpeech?.language = Locale.forLanguageTag(tag)
+                speechLanguageTag = tag
             }
         }
         clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
@@ -170,6 +197,12 @@ class EmnolyxImeService : InputMethodService() {
         keyTextToSpeech?.stop()
         keyTextToSpeech?.shutdown()
         keyTextToSpeech = null
+
+        keySoundPool?.release()
+        keySoundPool = null
+        keyClickSoundId = 0
+        keyClickSoundLoaded = false
+
         super.onDestroy()
     }
 
@@ -1064,30 +1097,58 @@ class EmnolyxImeService : InputMethodService() {
     private fun playKeyFeedback(key: String) {
         if (prefs.getBoolean("key_click_sound", true)) {
             try {
-                val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD)
+                val played = if (keyClickSoundLoaded && keyClickSoundId != 0) {
+                    (keySoundPool?.play(
+                        keyClickSoundId, 1.0f, 1.0f, 1, 0, 1.0f
+                    ) ?: 0) != 0
+                } else {
+                    false
+                }
+
+                if (!played) {
+                    val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    audio.playSoundEffect(AudioManager.FX_KEYPRESS_STANDARD, 1.0f)
+                }
             } catch (_: Exception) { }
         }
 
         if (prefs.getBoolean("speak_keys", false)) {
-            val spoken = when (key) {
-                "space" -> "Space"
-                "⌫" -> "Backspace"
-                "↵" -> "Enter"
-                "⇧" -> "Shift"
-                "?123" -> "Symbols"
-                "ABC" -> "Letters"
-                "," -> "Comma"
-                "." -> "Full stop"
-                else -> key
-            }
             try {
-                keyTextToSpeech?.speak(
-                    spoken,
-                    TextToSpeech.QUEUE_ADD,
-                    null,
-                    "emnolyx_key"
-                )
+                val languageTag =
+                    prefs.getString("keyboard_language", "en-GB") ?: "en-GB"
+
+                if (speechLanguageTag != languageTag) {
+                    keyTextToSpeech?.language = Locale.forLanguageTag(languageTag)
+                    speechLanguageTag = languageTag
+                }
+
+                val spoken = when (key) {
+                    "space" -> {
+                        val before = currentInputConnection
+                            ?.getTextBeforeCursor(100, 0)?.toString()?.trimEnd().orEmpty()
+                        Regex("""[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*$""")
+                            .find(before)?.value
+                    }
+                    "⌫" -> "Backspace"
+                    "↵" -> "Enter"
+                    "⇧" -> "Shift"
+                    "?123" -> "Symbols"
+                    "ABC" -> "Letters"
+                    "," -> "Comma"
+                    "." -> "Full stop"
+                    else -> key.takeIf {
+                        it.length == 1 && it[0].isLetter()
+                    }
+                }
+
+                if (!spoken.isNullOrBlank()) {
+                    keyTextToSpeech?.speak(
+                        spoken,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "emnolyx_key"
+                    )
+                }
             } catch (_: Exception) { }
         }
     }
